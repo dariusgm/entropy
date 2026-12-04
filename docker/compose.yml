@@ -1,0 +1,29 @@
+# Local test server for the Entropy mod (dedicated server, Fabric, offline mode).
+# Requires a built jar: ./gradlew build. Usage: see README, section "Lokal testen".
+services:
+  mc:
+    image: itzg/minecraft-server:stable-java25
+    container_name: entropy-mc
+    tty: true
+    stdin_open: true
+    ports:
+      - "25565:25565"
+      - "5005:5005"   # JDWP remote debugging, see JVM_OPTS below
+    environment:
+      EULA: "TRUE"
+      TYPE: "FABRIC"
+      VERSION: "26.3"
+      MEMORY: "2G"
+      ONLINE_MODE: "FALSE"
+      ENABLE_RCON: "TRUE"
+      RCON_PASSWORD: "${RCON_PASSWORD:?set RCON_PASSWORD in docker/.env}"
+      MODRINTH_PROJECTS: |
+        fabric-api
+      # Debug agent: attach your IDE to localhost:5005. suspend=n starts the server without waiting.
+      JVM_OPTS: "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"
+    volumes:
+      - mc-data:/data
+      - ../build/libs/entropy-0.1.0.jar:/data/mods/entropy-0.1.0.jar:ro
+
+volumes:
+  mc-data:
