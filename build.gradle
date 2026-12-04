@@ -28,6 +28,30 @@ test {
 	useJUnitPlatform()
 }
 
+// Dev runs: ./gradlew runClient|runServer [-Pentropy.logLevel=debug] [-Pentropy.debugPort=5005]
+def devLogLevel = findProperty('entropy.logLevel') ?: 'info'
+def devDebugPort = findProperty('entropy.debugPort')
+
+loom {
+	runs {
+		client {
+			client()
+			vmArgs "-Xmx2G", "-Dfabric.log.level=${devLogLevel}"
+			if (devDebugPort) {
+				vmArgs "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:${devDebugPort}"
+			}
+		}
+		server {
+			server()
+			// Headless: no Fabric/Minecraft server GUI window (verified in fabric-loader SystemProperties.NO_GUI).
+			vmArgs "-Xmx2G", "-Dfabric.log.level=${devLogLevel}", "-Dfabric.noGui=true"
+			if (devDebugPort) {
+				vmArgs "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:${devDebugPort}"
+			}
+		}
+	}
+}
+
 processResources {
 	def modVersion = project.version
 	inputs.property "version", modVersion
