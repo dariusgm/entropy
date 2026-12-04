@@ -1,6 +1,7 @@
 package io.github.dariusgm.entropy.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
@@ -55,4 +56,29 @@ class PlayerEntropyTest {
 		assertTrue(player.boosts().active().isEmpty());
 		assertEquals(1, player.observeInventory(Map.of("minecraft:diamond", 1)).size());
 	}
+
+	@Test
+	void rewardWithoutBoostAddsOnlyTimeJump() {
+		PlayerEntropy player = new PlayerEntropy();
+		player.applyReward(45.0, 1.0);
+		assertEquals(45.0, player.elapsedSeconds(), 1e-12);
+		assertTrue(player.boosts().active().isEmpty());
+	}
+
+	@Test
+	void blocksThisTickPrunesFadedBoosts() {
+		PlayerEntropy player = new PlayerEntropy();
+		player.addBoost(2.0);
+		player.addTimeJump(1000.0);
+		player.blocksThisTick(CURVE, 30.0, DecayMode.LINEAR, false, 10, new Random(2));
+		assertTrue(player.boosts().active().isEmpty());
+	}
+
+	@Test
+	void boostFactorBelowOneIsRejected() {
+		PlayerEntropy player = new PlayerEntropy();
+		assertThrows(IllegalArgumentException.class, () -> player.addBoost(0.9));
+	}
+
+
 }

@@ -70,4 +70,23 @@ class BlockBudgetTest {
 		}
 		assertEquals(5.0, total / (double) ticks, 0.1);
 	}
+
+	@Test
+	void resetClearsCarry() {
+		BlockBudget budget = new BlockBudget();
+		Random random = new Random(1);
+		budget.nextTick(10.0, false, random); // 0.5 carried
+		assertEquals(0.5, budget.carry(), 1e-12);
+		budget.reset();
+		assertEquals(0.0, budget.carry(), 1e-12);
+	}
+
+	@Test
+	void poissonModeLeavesCarryUntouched() {
+		BlockBudget budget = new BlockBudget();
+		Random random = new Random(1);
+		budget.nextTick(10.0, false, random); // carry = 0.5
+		budget.nextTick(100.0, true, random);
+		assertEquals(0.5, budget.carry(), 1e-12);
+	}
 }

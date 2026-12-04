@@ -50,4 +50,27 @@ class MilestoneTrackerTest {
 		List<MilestoneTracker.Gain> gains = tracker.observe(Map.of("minecraft:diamond", 2, "minecraft:raw_iron", 12));
 		assertEquals(List.of(new MilestoneTracker.Gain("minecraft:raw_iron", 10, 12)), gains);
 	}
+
+	@Test
+	void itemMissingFromCountsIsNotAGain() {
+		MilestoneTracker tracker = new MilestoneTracker();
+		tracker.observe(Map.of("minecraft:diamond", 3));
+		assertTrue(tracker.observe(Map.of()).isEmpty());
+		assertEquals(3, tracker.peak("minecraft:diamond"));
+	}
+
+	@Test
+	void baselineReplacesOlderPeaks() {
+		MilestoneTracker tracker = new MilestoneTracker();
+		tracker.observe(Map.of("minecraft:diamond", 10));
+		tracker.baseline(Map.of("minecraft:diamond", 2));
+		assertEquals(2, tracker.peak("minecraft:diamond"));
+		assertEquals(List.of(new MilestoneTracker.Gain("minecraft:diamond", 2, 3)),
+				tracker.observe(Map.of("minecraft:diamond", 3)));
+	}
+
+	@Test
+	void unknownItemHasZeroPeak() {
+		assertEquals(0, new MilestoneTracker().peak("minecraft:netherite_ingot"));
+	}
 }

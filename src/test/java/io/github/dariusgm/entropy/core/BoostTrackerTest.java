@@ -54,4 +54,21 @@ class BoostTrackerTest {
 		assertTrue(boosts.active().isEmpty());
 		assertThrows(IllegalArgumentException.class, () -> boosts.add(0.5, 0.0));
 	}
+
+	@Test
+	void zeroDecayTimeEndsBoostAfterTheFirstTick() {
+		BoostTracker boosts = new BoostTracker();
+		boosts.add(2.0, 0.0);
+		assertEquals(2.0, boosts.multiplier(0.0, 0.0, DecayMode.LINEAR), 1e-12);
+		assertEquals(1.0, boosts.multiplier(0.5, 0.0, DecayMode.LINEAR), 1e-12);
+		assertEquals(1.0, boosts.multiplier(0.5, 0.0, DecayMode.EXPONENTIAL), 1e-12);
+	}
+
+	@Test
+	void exponentialFadeAtOneDecayTimeIsOneOverE() {
+		BoostTracker boosts = new BoostTracker();
+		boosts.add(3.0, 0.0);
+		double expected = 1.0 + 2.0 * Math.exp(-1.0);
+		assertEquals(expected, boosts.multiplier(30.0, 30.0, DecayMode.EXPONENTIAL), 1e-12);
+	}
 }

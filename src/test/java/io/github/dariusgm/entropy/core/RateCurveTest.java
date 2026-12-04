@@ -58,4 +58,10 @@ class RateCurveTest {
 		assertThrows(IllegalArgumentException.class, () -> new RateCurve(1.0, 10.0, 0.0));
 		assertThrows(IllegalArgumentException.class, () -> new RateCurve(Double.NaN, 10.0, 60.0));
 	}
+
+	@Test
+	void negativeElapsedTimeClampsToStart() {
+		RateCurve curve = new RateCurve(2.0, 10.0, 600.0);
+		assertEquals(2.0, curve.rateAt(-50.0), 1e-12);
+	}
 }
