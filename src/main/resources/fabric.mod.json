@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "entropy",
+	"version": "${version}",
+	"name": "Entropy",
+	"description": "Blocks around each player slowly dissolve into air. The rate rises over time and jumps when key items are collected.",
+	"authors": [
+		"Darius Murawski"
+	],
+	"contact": {
+		"sources": "https://github.com/dariusgm/entropy",
+		"issues": "https://github.com/dariusgm/entropy/issues"
+	},
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"io.github.dariusgm.entropy.Entropy"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

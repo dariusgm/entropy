@@ -22,3 +22,16 @@
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
+
+# keep the Fabric wrapper jar (the generic *.jar rule above would ignore it)
+!gradle/wrapper/gradle-wrapper.jar
+
+# gradle
+.gradle/
+build/
+
+# fabric dev runs (runClient / runServer)
+run/
+
+# secrets for the local docker test
+docker/.env
