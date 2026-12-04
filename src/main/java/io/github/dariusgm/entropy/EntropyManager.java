@@ -2,6 +2,7 @@ package io.github.dariusgm.entropy;
 
 import io.github.dariusgm.entropy.config.EntropyConfig;
 import io.github.dariusgm.entropy.config.EntropyConfig.ItemSetting;
+import io.github.dariusgm.entropy.core.BlockRemover;
 import io.github.dariusgm.entropy.core.DecayMode;
 import io.github.dariusgm.entropy.core.MilestoneTracker;
 import io.github.dariusgm.entropy.core.PlayerEntropy;
@@ -15,14 +16,10 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * Server-side runtime. All methods run on the server thread.
@@ -242,43 +239,13 @@ public final class EntropyManager {
 
 	/** Removes up to {@code n} blocks at random positions in the cube around {@code center}. */
 	private int removeBlocks(ServerLevel level, BlockPos center, int n, Stats s) {
-		int r = config.radius;
-		int removed = 0;
-		for (int i = 0; i < n; i++) {
-			for (int attempt = 0; attempt < MAX_ATTEMPTS_PER_BLOCK; attempt++) {
-				BlockPos pos = center.offset(
-						random.nextInt(2 * r) - r,
-						random.nextInt(2 * r) - r,
-						random.nextInt(2 * r) - r);
-				s.drawn++;
-				if (level.isOutsideBuildHeight(pos) || !level.isLoaded(pos)) {
-					continue;
-				}
-				BlockState state = level.getBlockState(pos);
-				if (state.isAir()) {
-					continue;
-				}
-				s.hits++;
-				if (protectedBlocks.contains(blockId(state))) {
-					continue;
-				}
-				if (state.hasBlockEntity()) {
-					if (!config.deleteBlockEntities) {
-						continue;
-					}
-					level.removeBlockEntity(pos);
-				}
-				// Flags: UPDATE_CLIENTS only, so neighbours get no shape or physics updates.
-				level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-				removed++;
-				break;
-			}
-		}
-		return removed;
-	}
-
-	private static String blockId(BlockState state) {
-		return BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+		BlockRemover.Settings settings = new BlockRemover.Settings(
+				config.radius, MAX_ATTEMPTS_PER_BLOCK, protectedBlocks, config.deleteBlockEntities);
+		BlockRemover.Result result = BlockRemover.removeBlocks(
+				new LevelBlockAccess(level), center.getX(), center.getY(), center.getZ(), n, settings, random);
+		s.drawn += result.drawn();
+		s.hits += result.hits();
+		return result.removed();
 	}
 
 	// ---- logging ---------------------------------------------------------------------------------
