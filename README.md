@@ -1,0 +1,129 @@
+# Entropy
+
+Ein Fabric-Mod für Minecraft Java (26.3) · A Fabric mod for Minecraft Java (26.3)
+
+> **Warnung / Warning:** Der Mod **löscht Blöcke**. Vorher ein Weltbackup anlegen.
+> The mod **deletes blocks**. Back up your world first.
+
+## Was der Mod macht
+
+**Deutsch.** Rund um jeden Spieler lösen sich Blöcke in einem Würfel zufällig auf (Standard: Radius 32, also 64³). Die Rate steigt über die Zeit exponentiell bis zu einem Cap. Sammelt man bestimmte Items ein, springt die Zeit vorwärts und/oder die Rate wird kurzzeitig erhöht. Der Mod ist standardmäßig inaktiv und wird mit `/entropy start` aktiviert.
+
+**English.** Blocks in a cube around each player slowly dissolve into air (default radius 32, i.e. 64³). The rate grows exponentially up to a cap over time. Collecting certain items jumps the clock forward and/or temporarily boosts the rate. The mod is inactive until `/entropy start`.
+
+Der Mod läuft ausschließlich serverseitig und funktioniert auf dem Dedicated Server und im Einzelspieler. / The mod is server-side only and works on dedicated servers and in singleplayer.
+
+## Installation
+
+1. Fabric Loader installieren (Version 0.20.1 oder neuer). / Install Fabric Loader (0.20.1 or newer).
+2. Fabric API in den `mods/`-Ordner legen (passend zu Minecraft 26.3). / Put Fabric API for Minecraft 26.3 into `mods/`.
+3. Die `entropy-<version>.jar` aus den Releases in `mods/` legen. / Put `entropy-<version>.jar` from the releases into `mods/`.
+
+## Befehle / Commands
+
+Alle Befehle erfordern Berechtigungsstufe 2 (Gamemaster). Änderungen wirken sofort, werden aber erst mit `/entropy save` in die Config geschrieben.
+All commands need permission level 2 (game master). Changes take effect immediately and are written to the config only by `/entropy save`.
+
+| Befehl / Command | Wirkung / Effect |
+|---|---|
+| `/entropy start` / `stop` | Aktiviert bzw. deaktiviert den Mod / Enable or disable the mod |
+| `/entropy reset` | Setzt Zeit, Boosts und Item-Höchstwerte aller Spieler zurück / Resets time, boosts and item peaks for all players |
+| `/entropy status` | Zeigt Config und (für Spieler) elapsed, Rate, Boost / Shows config and, for players, elapsed, rate, boost |
+| `/entropy radius <n>` | Radius des Würfels (1–128) / Cube radius (1–128) |
+| `/entropy cap <n>` | Maximale Rate in Blöcken/s / Maximum rate in blocks/s |
+| `/entropy duration <min>` | Zeit bis zum Cap in Minuten / Minutes until the cap is reached |
+| `/entropy boost <item> <faktor>` | Boost-Faktor eines Items setzen / Sets the boost factor for an item |
+| `/entropy debug on\|off` | Debug-Logging ein/aus / Debug logging on/off |
+| `/entropy save` | Aktuelle Einstellungen in `config/entropy.json` schreiben / Writes current settings to `config/entropy.json` |
+
+## Config
+
+Datei / file: `config/entropy.json` (wird beim ersten Start mit Standardwerten angelegt / created with defaults on first start).
+
+| Feld / Field | Standard / Default | Bedeutung / Meaning |
+|---|---|---|
+| `radius` | 32 | Würfelradius in Blöcken / cube radius in blocks |
+| `start` | 0.2 | Start-Rate in Blöcken/s / start rate in blocks/s |
+| `cap` | 20 | Maximale Rate in Blöcken/s (≤ 10000) / maximum rate in blocks/s |
+| `durationMinutes` | 120 | Zeit bis zum Cap / time until the cap |
+| `poisson` | false | Anzahl pro Tick aus Poisson-Verteilung statt Bruchteil-Übertrag / draw per-tick count from a Poisson distribution instead of carrying fractions |
+| `maxBlocksPerTick` | 500 | Hartes Limit pro Spieler und Tick / hard limit per player and tick |
+| `boostDecaySeconds` | 30 | Abklingzeit eines Boosts / decay time of a boost |
+| `boostDecayMode` | `linear` | `linear` oder `exponential` / `linear` or `exponential` |
+| `items` | Bruchstein, Roheisen, Eisenerz, Diamant / cobblestone, raw iron, iron ore, diamond | Pro Item `timeJumpSeconds` und `boostFactor` / per item `timeJumpSeconds` and `boostFactor` |
+| `protectedBlocks` | Bedrock, Spawner, Portale und Portalrahmen, Command Blocks, Barrier, Structure Blocks / bedrock, spawners, portals and frames, command blocks, barrier, structure blocks | Diese Blöcke werden nie entfernt / never removed |
+| `deleteBlockEntities` | false | Kisten, Öfen usw. bleiben standardmäßig erhalten / chests, furnaces etc. are kept by default |
+| `includeCreative` | false | Auch Spieler im Kreativmodus betreffen / also affect creative players |
+| `debug` | false | Debug-Logging / debug logging |
+
+Ungültige Werte werden durch Standardwerte ersetzt und im Log gemeldet. / Invalid values are replaced with defaults and reported in the log.
+
+Spieler im Zuschauermodus sind immer ausgenommen. Der Mod setzt beim Tod, beim Respawn und beim Serverstart den Zustand zurück.
+Spectators are always excluded. The state resets on death, respawn and server start.
+
+## Bauen / Build
+
+Voraussetzung: JDK 25.
+Requirement: JDK 25.
+
+```
+./gradlew build
+```
+
+Das Ergebnis liegt in `build/libs/`. / The result is in `build/libs/`.
+
+Tests: `./gradlew test` (JUnit, ohne Spiel / without the game).
+
+## Entwicklung starten / Development runs
+
+```
+./gradlew runServer                      # Dedicated Server, headless (-Dfabric.noGui=true)
+./gradlew runClient                      # Client mit integriertem Server / client with integrated server
+./gradlew runClient -Pentropy.logLevel=debug
+./gradlew runServer -Pentropy.debugPort=5005   # JDWP-Agent, an die IDE auf localhost:5005 anhängen
+```
+
+Die Run-Konfigurationen setzen `-Xmx2G` und `-Dfabric.log.level` (Standard `info`). Der JDWP-Agent ist nur aktiv, wenn `entropy.debugPort` gesetzt ist.
+The run configurations set `-Xmx2G` and `-Dfabric.log.level` (default `info`). The JDWP agent is only added when `entropy.debugPort` is set.
+
+Die Eigenschaften `fabric.log.level` und `fabric.noGui` sind im Quellcode von fabric-loader belegt. Weitere Properties wie `fabric.debug.logClassLoadErrors` oder `fabric.debug.logTransformErrors` existieren dort ebenfalls, wurden hier aber nicht getestet.
+`fabric.log.level` and `fabric.noGui` are confirmed in the fabric-loader source. Other properties such as `fabric.debug.logClassLoadErrors` or `fabric.debug.logTransformErrors` also exist there but were not tested here.
+
+## Lokal testen / Local testing
+
+Voraussetzung: Docker mit Compose.
+Requirement: Docker with Compose.
+
+```
+./gradlew build
+cp docker/.env.example docker/.env        # RCON_PASSWORD setzen / set RCON_PASSWORD
+docker compose -f docker/compose.yml up -d
+docker exec -i entropy-mc rcon-cli        # Konsole / console
+docker exec entropy-mc rcon-cli entropy status
+./scripts/smoke-test.sh                   # Start, Befehle, Log-Prüfung, Stopp / start, commands, log check, stop
+```
+
+Das Compose-Setup nutzt das Image `itzg/minecraft-server:stable-java25` mit `TYPE: FABRIC`, Minecraft 26.3, Offline-Modus, RCON und Fabric API von Modrinth. Die Jar wird nach `/data/mods/` eingebunden.
+The Compose setup uses `itzg/minecraft-server:stable-java25` with `TYPE: FABRIC`, Minecraft 26.3, offline mode, RCON and Fabric API from Modrinth. The jar is mounted into `/data/mods/`.
+
+Der Smoke-Test prüft Laden, Befehle und das Log, aber keinen Blockabbau: dafür braucht es einen verbundenen Spieler.
+The smoke test checks loading, commands and the log, but not block removal, which needs a connected player.
+
+## Fehlerberichte / Bug reports
+
+Bitte diese Dateien mitschicken / Please include these files:
+
+- `logs/latest.log` (Server) bzw. `.minecraft/logs/latest.log` (Client) / server or client log
+- `crash-reports/` falls ein Absturz passiert ist / if the game crashed
+- `config/entropy.json`
+- Minecraft-, Fabric-Loader- und Mod-Version / versions of Minecraft, Fabric Loader and the mod
+
+## Offene Punkte / Open items
+
+- Exponent `alpha` für die Verteilung (`p ∝ n^alpha`) ist **nicht umgesetzt** (TODO).
+- Die Ratenkurve, die Boost-Logik und der Item-Tracker sind durch Unit-Tests abgedeckt. Ein Lauf mit verbundenem Spieler ist noch nicht durchgeführt.
+- `alpha` is **not implemented** (TODO). Curve, boosts and item tracker are unit-tested; a run with a connected player is still pending.
+
+## Lizenz / License
+
+MIT, siehe / see [LICENSE](LICENSE).
