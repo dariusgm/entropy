@@ -69,6 +69,18 @@ Items verschieben die Uhr (`timeJumpSeconds`) oder erhöhen N kurzzeitig (`boost
 Spieler im Zuschauermodus sind immer ausgenommen. Der Mod setzt beim Tod, beim Respawn und beim Serverstart den Zustand zurück.
 Spectators are always excluded. The state resets on death, respawn and server start.
 
+## Schnellinstallation (Linux) / Quick install (Linux)
+
+Das Skript `install-linux.sh` holt die `.jar` aus dem letzten erfolgreichen Build auf GitHub, entpackt sie und kopiert sie nach `~/.minecraft/mods`. Alte `entropy-*.jar`-Dateien werden dabei ersetzt. Voraussetzung: [GitHub CLI](https://cli.github.com/) mit `gh auth login` (für den Download von Build-Artefakten ist ein Login nötig). Minecraft vorher schließen.
+The script `install-linux.sh` fetches the jar from the latest successful build on GitHub, unpacks it and copies it to `~/.minecraft/mods`. Old `entropy-*.jar` files are replaced. Requires the [GitHub CLI](https://cli.github.com/) with `gh auth login` (downloading build artifacts needs a login). Close Minecraft first.
+
+```
+./install-linux.sh                          # nach ~/.minecraft/mods / into ~/.minecraft/mods
+./install-linux.sh /pfad/zu/mods            # anderer Ordner / another folder
+```
+
+Die Fabric API muss separat im selben Ordner liegen (nur eine Datei). / The Fabric API must be in the same folder separately (only one file).
+
 ## Bauen / Build
 
 Voraussetzung: JDK 25.
