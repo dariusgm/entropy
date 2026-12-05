@@ -22,6 +22,13 @@ class ProtectedBlocksTest {
 	}
 
 	@Test
+	void waterAndLavaAreAlwaysProtected() {
+		Set<String> all = ProtectedBlocks.merged(List.of("minecraft:bedrock"));
+		assertTrue(all.contains("minecraft:water"));
+		assertTrue(all.contains("minecraft:lava"));
+	}
+
+	@Test
 	void anOldConfigListWithoutObsidianStillProtectsObsidian() {
 		Set<String> all = ProtectedBlocks.merged(List.of("minecraft:bedrock"));
 		assertTrue(all.contains("minecraft:obsidian"));

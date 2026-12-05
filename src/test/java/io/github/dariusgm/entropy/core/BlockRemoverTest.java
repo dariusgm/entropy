@@ -294,4 +294,33 @@ class BlockRemoverTest {
 		assertEquals(0, result.removed());
 		assertTrue(world.cleared.isEmpty());
 	}
+
+	@Test
+	void waterIsNotRemoved() {
+		FakeWorld world = new FakeWorld();
+		for (int x = -3; x < 3; x++) {
+			for (int y = -3; y < 3; y++) {
+				for (int z = -3; z < 3; z++) {
+					world.put(x, y, z, "minecraft:water");
+				}
+			}
+		}
+		BlockRemover.Settings settings = new BlockRemover.Settings(
+				4, 30, ProtectedBlocks.merged(Set.of()), false, Visibility.PREFER, 0);
+		BlockRemover.Result result = BlockRemover.removeBlocks(world, 0, 0, 0, 50, settings, new Random(4));
+		assertEquals(0, result.removed());
+		assertTrue(world.cleared.isEmpty());
+	}
+
+	@Test
+	void solidBlocksNextToWaterAreStillRemoved() {
+		FakeWorld world = new FakeWorld();
+		world.put(3, 0, 0, "minecraft:water");
+		world.put(3, 1, 0, "minecraft:sand");
+		BlockRemover.Settings settings = new BlockRemover.Settings(
+				4, 20000, ProtectedBlocks.merged(Set.of()), false, Visibility.PREFER, 0);
+		BlockRemover.Result result = BlockRemover.removeBlocks(world, 0, 0, 0, 1, settings, new Random(6));
+		assertEquals(1, result.removed());
+		assertTrue(world.cleared.contains(FakeWorld.key(3, 1, 0)));
+	}
 }

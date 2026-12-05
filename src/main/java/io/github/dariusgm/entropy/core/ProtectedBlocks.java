@@ -6,7 +6,9 @@ import java.util.Set;
 
 /**
  * Blocks that are never removed, whatever the config says: bedrock, obsidian (which also frames
- * nether portals) and the portal blocks themselves. The config list can only add to this set.
+ * nether portals), the portal blocks themselves, and water and lava. Fluids are protected because
+ * they flow back into any hole, so removing them would have no lasting effect. The config list can
+ * only add to this set.
  */
 public final class ProtectedBlocks {
 
@@ -16,7 +18,9 @@ public final class ProtectedBlocks {
 			"minecraft:nether_portal",
 			"minecraft:end_portal",
 			"minecraft:end_gateway",
-			"minecraft:end_portal_frame");
+			"minecraft:end_portal_frame",
+			"minecraft:water",
+			"minecraft:lava");
 
 	private ProtectedBlocks() {
 	}

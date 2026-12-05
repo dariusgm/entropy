@@ -83,6 +83,8 @@ public final class EntropyConfig {
 		return new ArrayList<>(List.of(
 				"minecraft:bedrock",
 				"minecraft:obsidian",
+				"minecraft:water",
+				"minecraft:lava",
 				"minecraft:spawner",
 				"minecraft:trial_spawner",
 				"minecraft:nether_portal",
