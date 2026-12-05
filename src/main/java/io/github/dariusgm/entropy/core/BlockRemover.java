@@ -8,8 +8,9 @@ import java.util.random.RandomGenerator;
  *
  * <p>For each block, up to {@code attemptsPerBlock} random positions are drawn. Positions that are
  * unavailable, air, protected, or hold a block entity (unless deleting those is allowed) are
- * skipped and the next position is tried. This is the rule set of the mod, kept free of Minecraft
- * types so it can be tested.
+ * skipped and the next position is tried. With {@code onlyVisible}, blocks without a neighbouring
+ * air or fluid block are skipped as well, so every removal is visible to the player. This is the
+ * rule set of the mod, kept free of Minecraft types so it can be tested.
  */
 public final class BlockRemover {
 
@@ -17,7 +18,12 @@ public final class BlockRemover {
 	}
 
 	public record Settings(int radius, int attemptsPerBlock, Set<String> protectedBlockIds,
-			boolean deleteBlockEntities) {
+			boolean deleteBlockEntities, boolean onlyVisible) {
+
+		public Settings(int radius, int attemptsPerBlock, Set<String> protectedBlockIds,
+				boolean deleteBlockEntities) {
+			this(radius, attemptsPerBlock, protectedBlockIds, deleteBlockEntities, false);
+		}
 
 		public Settings {
 			if (radius < 1) {
@@ -51,6 +57,9 @@ public final class BlockRemover {
 				}
 				hits++;
 				if (settings.protectedBlockIds().contains(world.blockId(x, y, z))) {
+					continue;
+				}
+				if (settings.onlyVisible() && !world.isExposed(x, y, z)) {
 					continue;
 				}
 				if (world.hasBlockEntity(x, y, z)) {

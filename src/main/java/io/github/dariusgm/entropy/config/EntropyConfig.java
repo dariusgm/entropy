@@ -28,11 +28,14 @@ public final class EntropyConfig {
 	public static final double MAX_CAP = 10_000.0;
 
 	public int radius = 32;
-	public double start = 0.2;
-	public double cap = 20.0;
-	public double durationMinutes = 120.0;
-	public boolean poisson = false;
-	public int maxBlocksPerTick = 500;
+	/** N, the number of blocks removed per second at the start. */
+	public double startN = 20.0;
+	/** N after {@link #durationMinutes}; N stays here afterwards. */
+	public double cap = 500.0;
+	public double durationMinutes = 20.0;
+	public int maxBlocksPerTick = 60;
+	/** Only remove blocks with a neighbouring air or fluid block, so every removal can be seen. */
+	public boolean onlyVisible = true;
 	public double boostDecaySeconds = 30.0;
 	public String boostDecayMode = "linear";
 	public Map<String, ItemSetting> items = defaultItems();
@@ -40,6 +43,13 @@ public final class EntropyConfig {
 	public boolean deleteBlockEntities = false;
 	public boolean includeCreative = false;
 	public boolean debug = false;
+
+	/**
+	 * Legacy fields of config files written before version 0.2. They are null in new files and only
+	 * set when an old file is read; {@link #normalize} then resets the rate settings.
+	 */
+	public Double start;
+	public Boolean poisson;
 
 	public static final class ItemSetting {
 		public double timeJumpSeconds;
@@ -120,17 +130,28 @@ public final class EntropyConfig {
 	/** Replaces invalid values with defaults and reports each replacement. */
 	public void normalize(Consumer<String> warnings) {
 		EntropyConfig d = defaults();
+		if (start != null || poisson != null) {
+			warnings.accept("Old config format (start/poisson) found; the rate settings were reset to "
+					+ "startN=" + d.startN + ", cap=" + d.cap + ", durationMinutes=" + d.durationMinutes
+					+ ", maxBlocksPerTick=" + d.maxBlocksPerTick);
+			start = null;
+			poisson = null;
+			startN = d.startN;
+			cap = d.cap;
+			durationMinutes = d.durationMinutes;
+			maxBlocksPerTick = d.maxBlocksPerTick;
+		}
 		if (radius < 1 || radius > 128) {
 			warnings.accept("radius must be 1..128, got " + radius + "; using " + d.radius);
 			radius = d.radius;
 		}
-		if (!(start > 0.0) || !Double.isFinite(start)) {
-			warnings.accept("start must be > 0, got " + start + "; using " + d.start);
-			start = d.start;
+		if (!(startN > 0.0) || !Double.isFinite(startN) || startN > MAX_CAP) {
+			warnings.accept("startN must be > 0 and <= " + MAX_CAP + ", got " + startN + "; using " + d.startN);
+			startN = d.startN;
 		}
-		if (!(cap >= start) || cap > MAX_CAP || !Double.isFinite(cap)) {
-			warnings.accept("cap must be >= start and <= " + MAX_CAP + ", got " + cap + "; using " + d.cap);
-			cap = Math.max(d.cap, start);
+		if (!(cap >= startN) || cap > MAX_CAP || !Double.isFinite(cap)) {
+			warnings.accept("cap must be >= startN and <= " + MAX_CAP + ", got " + cap + "; using " + d.cap);
+			cap = Math.max(d.cap, startN);
 		}
 		if (!(durationMinutes > 0.0) || !Double.isFinite(durationMinutes)) {
 			warnings.accept("durationMinutes must be > 0, got " + durationMinutes + "; using " + d.durationMinutes);
@@ -171,7 +192,7 @@ public final class EntropyConfig {
 	}
 
 	public RateCurve curve() {
-		return new RateCurve(start, cap, durationMinutes * 60.0);
+		return new RateCurve(startN, cap, durationMinutes * 60.0);
 	}
 
 	public DecayMode decayMode() {

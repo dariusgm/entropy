@@ -2,6 +2,7 @@ package io.github.dariusgm.entropy;
 
 import io.github.dariusgm.entropy.core.BlockAccess;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
@@ -26,6 +27,22 @@ final class LevelBlockAccess implements BlockAccess {
 	@Override
 	public boolean isAir(int x, int y, int z) {
 		return level.getBlockState(new BlockPos(x, y, z)).isAir();
+	}
+
+	@Override
+	public boolean isExposed(int x, int y, int z) {
+		BlockPos pos = new BlockPos(x, y, z);
+		for (Direction direction : Direction.values()) {
+			BlockPos neighbour = pos.relative(direction);
+			if (level.isOutsideBuildHeight(neighbour) || !level.isLoaded(neighbour)) {
+				continue;
+			}
+			BlockState state = level.getBlockState(neighbour);
+			if (state.isAir() || !state.getFluidState().isEmpty()) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	@Override

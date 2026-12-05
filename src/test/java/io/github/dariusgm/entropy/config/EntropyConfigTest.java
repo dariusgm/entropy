@@ -54,17 +54,17 @@ class EntropyConfigTest {
 		List<String> warnings = new ArrayList<>();
 		config.normalize(warnings::add);
 		assertEquals(32, config.radius);
-		assertEquals(120.0, config.durationMinutes, 1e-12);
+		assertEquals(EntropyConfig.defaults().durationMinutes, config.durationMinutes, 1e-12);
 		assertEquals(2, warnings.size());
 	}
 
 	@Test
 	void capBelowStartIsRepaired() {
 		EntropyConfig config = EntropyConfig.defaults();
-		config.start = 5.0;
+		config.startN = 5.0;
 		config.cap = 1.0;
 		config.normalize(msg -> { });
-		assertTrue(config.cap >= config.start);
+		assertTrue(config.cap >= config.startN);
 	}
 
 	@Test
@@ -98,7 +98,7 @@ class EntropyConfigTest {
 		EntropyConfig config = EntropyConfig.defaults();
 		config.radius = 7;
 		config.cap = 33.5;
-		config.poisson = true;
+		config.onlyVisible = false;
 		config.deleteBlockEntities = true;
 		config.includeCreative = true;
 		config.items.put("minecraft:emerald", new EntropyConfig.ItemSetting(90.0, 1.8));
@@ -108,7 +108,7 @@ class EntropyConfigTest {
 		EntropyConfig loaded = EntropyConfig.loadOrCreate(file, msg -> { });
 		assertEquals(7, loaded.radius);
 		assertEquals(33.5, loaded.cap, 1e-12);
-		assertTrue(loaded.poisson);
+		assertFalse(loaded.onlyVisible);
 		assertTrue(loaded.deleteBlockEntities);
 		assertTrue(loaded.includeCreative);
 		assertEquals(1.8, loaded.items.get("minecraft:emerald").boostFactor, 1e-12);
@@ -182,5 +182,53 @@ class EntropyConfigTest {
 		List<String> warnings = new ArrayList<>();
 		config.normalize(warnings::add);
 		assertTrue(warnings.isEmpty());
+	}
+
+	@Test
+	void defaultsMatchTheTwentyToFiveHundredCurve() {
+		EntropyConfig config = EntropyConfig.defaults();
+		assertEquals(20.0, config.startN, 1e-12);
+		assertEquals(500.0, config.cap, 1e-12);
+		assertEquals(20.0, config.durationMinutes, 1e-12);
+		assertEquals(60, config.maxBlocksPerTick);
+		assertTrue(config.onlyVisible);
+		assertEquals(1200.0, config.curve().durationSeconds(), 1e-12);
+		assertEquals(20.0, config.curve().rateAt(0.0), 1e-9);
+		assertEquals(500.0, config.curve().rateAt(1200.0), 1e-9);
+	}
+
+	@Test
+	void newDefaultsDoNotWriteLegacyFields() {
+		String json = EntropyConfig.defaults().toJson();
+		assertFalse(json.contains("\"poisson\""));
+		assertFalse(json.contains("\"start\""));
+		assertTrue(json.contains("\"startN\""));
+	}
+
+	@Test
+	void oldConfigFileIsMigratedToTheNewRateSettings() throws Exception {
+		Path file = tempDir.resolve("entropy.json");
+		Files.writeString(file, "{\"radius\": 16, \"start\": 0.2, \"cap\": 20.0, "
+				+ "\"durationMinutes\": 120.0, \"poisson\": false, \"maxBlocksPerTick\": 500}");
+		List<String> warnings = new ArrayList<>();
+		EntropyConfig config = EntropyConfig.loadOrCreate(file, warnings::add);
+		assertEquals(1, warnings.size());
+		assertTrue(warnings.get(0).contains("Old config format"));
+		assertEquals(16, config.radius);
+		assertEquals(20.0, config.startN, 1e-12);
+		assertEquals(500.0, config.cap, 1e-12);
+		assertEquals(20.0, config.durationMinutes, 1e-12);
+		assertEquals(60, config.maxBlocksPerTick);
+		assertFalse(config.toJson().contains("\"poisson\""));
+	}
+
+	@Test
+	void startNAboveMaximumIsReplacedWithDefault() {
+		EntropyConfig config = EntropyConfig.defaults();
+		config.startN = EntropyConfig.MAX_CAP * 2;
+		List<String> warnings = new ArrayList<>();
+		config.normalize(warnings::add);
+		assertEquals(EntropyConfig.defaults().startN, config.startN, 1e-12);
+		assertEquals(1, warnings.size());
 	}
 }

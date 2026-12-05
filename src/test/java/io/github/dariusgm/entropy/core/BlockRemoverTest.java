@@ -21,6 +21,7 @@ class BlockRemoverTest {
 		final Set<String> cleared = new HashSet<>();
 		final Set<String> beRemoved = new HashSet<>();
 		final Set<String> visited = new HashSet<>();
+		final Set<String> hiddenCleared = new HashSet<>();
 
 		static String key(int x, int y, int z) {
 			return x + "," + y + "," + z;
@@ -47,6 +48,18 @@ class BlockRemoverTest {
 		}
 
 		@Override
+		public boolean isExposed(int x, int y, int z) {
+			int[][] directions = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+			for (int[] d : directions) {
+				String k = key(x + d[0], y + d[1], z + d[2]);
+				if (!unavailable.contains(k) && !blocks.containsKey(k)) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		@Override
 		public boolean hasBlockEntity(int x, int y, int z) {
 			return blockEntities.contains(key(x, y, z));
 		}
@@ -59,6 +72,9 @@ class BlockRemoverTest {
 
 		@Override
 		public void clearBlock(int x, int y, int z) {
+			if (!isExposed(x, y, z)) {
+				hiddenCleared.add(key(x, y, z));
+			}
 			cleared.add(key(x, y, z));
 			blocks.remove(key(x, y, z));
 		}
@@ -186,5 +202,44 @@ class BlockRemoverTest {
 				() -> settings(0, 10, false));
 		org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
 				() -> settings(4, 0, false));
+	}
+
+	private static FakeWorld solidCube(int min, int maxExclusive) {
+		FakeWorld world = new FakeWorld();
+		for (int x = min; x < maxExclusive; x++) {
+			for (int y = min; y < maxExclusive; y++) {
+				for (int z = min; z < maxExclusive; z++) {
+					world.put(x, y, z, "minecraft:stone");
+				}
+			}
+		}
+		return world;
+	}
+
+	@Test
+	void onlyVisibleNeverClearsAFullyEnclosedBlock() {
+		FakeWorld world = solidCube(-3, 3);
+		BlockRemover.Settings visible = new BlockRemover.Settings(4, 30, Set.of(), false, true);
+		BlockRemover.Result result = BlockRemover.removeBlocks(world, 0, 0, 0, 40, visible, new Random(11));
+		assertTrue(result.removed() > 0);
+		assertTrue(world.hiddenCleared.isEmpty(), "hidden blocks cleared: " + world.hiddenCleared);
+	}
+
+	@Test
+	void withoutOnlyVisibleEnclosedBlocksCanBeCleared() {
+		FakeWorld world = solidCube(-3, 3);
+		BlockRemover.Settings anything = new BlockRemover.Settings(4, 30, Set.of(), false, false);
+		BlockRemover.removeBlocks(world, 0, 0, 0, 150, anything, new Random(11));
+		assertFalse(world.hiddenCleared.isEmpty());
+	}
+
+	@Test
+	void onlyVisibleOnABuriedBlockRemovesNothingWhenAllNeighboursAreSolid() {
+		FakeWorld world = solidCube(-1, 2);
+		world.blocks.remove(FakeWorld.key(0, 0, 0));
+		// Only the centre was removed, so all 26 remaining blocks are visible from the hole or outside.
+		BlockRemover.Settings visible = new BlockRemover.Settings(2, 30, Set.of(), false, true);
+		BlockRemover.Result result = BlockRemover.removeBlocks(world, 0, 0, 0, 5, visible, new Random(3));
+		assertEquals(5, result.removed());
 	}
 }

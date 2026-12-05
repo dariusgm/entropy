@@ -1,8 +1,7 @@
 package io.github.dariusgm.entropy.core;
 
-import java.util.Map;
 import java.util.List;
-import java.util.random.RandomGenerator;
+import java.util.Map;
 
 /**
  * Pure per-player state: elapsed time, block budget, boosts and item peaks.
@@ -24,16 +23,18 @@ public final class PlayerEntropy {
 		elapsedSeconds += 1.0 / BlockBudget.TICKS_PER_SECOND;
 	}
 
-	/** Effective rate in blocks per second: base curve times the current boost multiplier. */
+	/** Blocks per second (N): base curve times the current boost multiplier. */
 	public double effectiveRate(RateCurve curve, double boostDecaySeconds, DecayMode mode) {
 		return curve.rateAt(elapsedSeconds) * boosts.multiplier(elapsedSeconds, boostDecaySeconds, mode);
 	}
 
-	/** Number of blocks to attempt this tick, capped by {@code maxBlocksPerTick}. */
-	public int blocksThisTick(RateCurve curve, double boostDecaySeconds, DecayMode mode,
-			boolean poisson, int maxBlocksPerTick, RandomGenerator random) {
+	/**
+	 * Number of blocks to attempt this tick, capped by {@code maxBlocksPerTick}. N is read once per
+	 * second and spread evenly over its 20 ticks.
+	 */
+	public int blocksThisTick(RateCurve curve, double boostDecaySeconds, DecayMode mode, int maxBlocksPerTick) {
 		boosts.prune(elapsedSeconds, boostDecaySeconds, mode);
-		int n = budget.nextTick(effectiveRate(curve, boostDecaySeconds, mode), poisson, random);
+		int n = budget.nextTick(effectiveRate(curve, boostDecaySeconds, mode));
 		return Math.min(n, maxBlocksPerTick);
 	}
 

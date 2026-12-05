@@ -64,10 +64,28 @@ final class EntropyCommands {
 								DoubleArgumentType.doubleArg(0.0001, EntropyConfig.MAX_CAP)).executes(ctx -> {
 									double cap = DoubleArgumentType.getDouble(ctx, "blocksPerSecond");
 									if (!manager.setCap(cap)) {
-										return fail(ctx, "Cap must be >= start rate (" + manager.config().start + ")");
+										return fail(ctx, "Cap must be >= startN (" + manager.config().startN + ")");
 									}
 									return ok(ctx, "Cap set to " + cap + " blocks/s");
 								})))
+				.then(Commands.literal("start-n")
+						.then(Commands.argument("blocksPerSecond",
+								DoubleArgumentType.doubleArg(0.0001, EntropyConfig.MAX_CAP)).executes(ctx -> {
+									double startN = DoubleArgumentType.getDouble(ctx, "blocksPerSecond");
+									if (!manager.setStartN(startN)) {
+										return fail(ctx, "startN must be <= cap (" + manager.config().cap + ")");
+									}
+									return ok(ctx, "Start N set to " + startN + " blocks/s");
+								})))
+				.then(Commands.literal("visible")
+						.then(Commands.literal("on").executes(ctx -> {
+							manager.setOnlyVisible(true);
+							return ok(ctx, "Only visible blocks are removed");
+						}))
+						.then(Commands.literal("off").executes(ctx -> {
+							manager.setOnlyVisible(false);
+							return ok(ctx, "Hidden blocks are removed too");
+						})))
 				.then(Commands.literal("duration")
 						.then(Commands.argument("minutes", DoubleArgumentType.doubleArg(0.01, 100_000.0))
 								.executes(ctx -> {
@@ -97,13 +115,14 @@ final class EntropyCommands {
 		EntropyManager manager = Entropy.manager();
 		EntropyConfig c = manager.config();
 		CommandSourceStack source = ctx.getSource();
-		String header = String.format("Entropy active=%s radius=%d start=%.3f cap=%.3f durationMin=%.1f debug=%s",
-				manager.isActive(), c.radius, c.start, c.cap, c.durationMinutes, c.debug);
+		String header = String.format(
+				"Entropy active=%s radius=%d startN=%.1f cap=%.1f durationMin=%.1f onlyVisible=%s debug=%s",
+				manager.isActive(), c.radius, c.startN, c.cap, c.durationMinutes, c.onlyVisible, c.debug);
 		source.sendSuccess(() -> Component.literal(header), false);
 		ServerPlayer player = source.getPlayer();
 		if (player != null) {
 			EntropyManager.Status s = manager.statusOf(player);
-			String line = String.format("elapsed=%.1fs rate=%.3f blocks/s boost=x%.3f activeBoosts=%d",
+			String line = String.format("elapsed=%.1fs N=%.1f blocks/s boost=x%.3f activeBoosts=%d",
 					s.elapsedSeconds(), s.rate(), s.boost(), s.activeBoosts());
 			source.sendSuccess(() -> Component.literal(line), false);
 		}

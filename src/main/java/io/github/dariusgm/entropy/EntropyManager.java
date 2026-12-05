@@ -29,6 +29,8 @@ public final class EntropyManager {
 
 	private static final int MILESTONE_INTERVAL_TICKS = 5;
 	private static final int MAX_ATTEMPTS_PER_BLOCK = 10;
+	/** Visible blocks are rarer than blocks in general (caves, tunnels), so draw more positions. */
+	private static final int MAX_ATTEMPTS_PER_VISIBLE_BLOCK = 30;
 	private static final long SLOW_TICK_NANOS = 5_000_000L;
 	private static final long WARN_INTERVAL_NANOS = 5_000_000_000L;
 	private static final long DEBUG_INTERVAL_TICKS = 20L;
@@ -142,13 +144,26 @@ public final class EntropyManager {
 		config.radius = radius;
 	}
 
-	/** Returns false if the cap would fall below the start rate. */
+	/** Returns false if the cap would fall below the start N. */
 	boolean setCap(double cap) {
-		if (cap < config.start) {
+		if (cap < config.startN) {
 			return false;
 		}
 		config.cap = cap;
 		return true;
+	}
+
+	/** Returns false if the start N would rise above the cap. */
+	boolean setStartN(double startN) {
+		if (startN > config.cap) {
+			return false;
+		}
+		config.startN = startN;
+		return true;
+	}
+
+	void setOnlyVisible(boolean onlyVisible) {
+		config.onlyVisible = onlyVisible;
 	}
 
 	void setDurationMinutes(double minutes) {
@@ -194,7 +209,7 @@ public final class EntropyManager {
 			if (tickCount % MILESTONE_INTERVAL_TICKS == 0) {
 				checkMilestones(player, state);
 			}
-			int n = state.blocksThisTick(curve, decay, decayMode, config.poisson, max, random);
+			int n = state.blocksThisTick(curve, decay, decayMode, max);
 			if (n >= max) {
 				warnCapReached(player.getName().getString(), max);
 			}
@@ -239,8 +254,9 @@ public final class EntropyManager {
 
 	/** Removes up to {@code n} blocks at random positions in the cube around {@code center}. */
 	private int removeBlocks(ServerLevel level, BlockPos center, int n, Stats s) {
+		int attempts = config.onlyVisible ? MAX_ATTEMPTS_PER_VISIBLE_BLOCK : MAX_ATTEMPTS_PER_BLOCK;
 		BlockRemover.Settings settings = new BlockRemover.Settings(
-				config.radius, MAX_ATTEMPTS_PER_BLOCK, protectedBlocks, config.deleteBlockEntities);
+				config.radius, attempts, protectedBlocks, config.deleteBlockEntities, config.onlyVisible);
 		BlockRemover.Result result = BlockRemover.removeBlocks(
 				new LevelBlockAccess(level), center.getX(), center.getY(), center.getZ(), n, settings, random);
 		s.drawn += result.drawn();
@@ -278,7 +294,7 @@ public final class EntropyManager {
 			double rate = state.effectiveRate(config.curve(), config.boostDecaySeconds, decayMode);
 			double boost = state.boosts().multiplier(state.elapsedSeconds(), config.boostDecaySeconds, decayMode);
 			Entropy.LOGGER.info(
-					"[entropy] player={} elapsed={}s rate={}/s boost=x{} drawn={} hits={} removed={} tickAvg={}ms",
+					"[entropy] player={} elapsed={}s N={}/s boost=x{} drawn={} hits={} removed={} tickAvg={}ms",
 					player.getName().getString(),
 					String.format("%.1f", state.elapsedSeconds()),
 					String.format("%.2f", rate),
