@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import io.github.dariusgm.entropy.core.DecayMode;
 import io.github.dariusgm.entropy.core.RateCurve;
+import io.github.dariusgm.entropy.core.Visibility;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
@@ -34,8 +35,13 @@ public final class EntropyConfig {
 	public double cap = 500.0;
 	public double durationMinutes = 20.0;
 	public int maxBlocksPerTick = 60;
-	/** Only remove blocks with a neighbouring air or fluid block, so every removal can be seen. */
-	public boolean onlyVisible = true;
+	/**
+	 * {@code prefer}: visible blocks first, buried ones if nothing visible is found (works underground).
+	 * {@code only}: visible blocks only. {@code any}: any block.
+	 */
+	public String visibility = "prefer";
+	/** Blocks closer than this to the player (in blocks) are never removed. */
+	public int minDistance = 5;
 	public double boostDecaySeconds = 30.0;
 	public String boostDecayMode = "linear";
 	public Map<String, ItemSetting> items = defaultItems();
@@ -76,6 +82,7 @@ public final class EntropyConfig {
 	public static List<String> defaultProtectedBlocks() {
 		return new ArrayList<>(List.of(
 				"minecraft:bedrock",
+				"minecraft:obsidian",
 				"minecraft:spawner",
 				"minecraft:trial_spawner",
 				"minecraft:nether_portal",
@@ -165,6 +172,16 @@ public final class EntropyConfig {
 			warnings.accept("boostDecaySeconds must be > 0, got " + boostDecaySeconds + "; using " + d.boostDecaySeconds);
 			boostDecaySeconds = d.boostDecaySeconds;
 		}
+		if (minDistance < 0 || minDistance > 64) {
+			warnings.accept("minDistance must be 0..64, got " + minDistance + "; using " + d.minDistance);
+			minDistance = d.minDistance;
+		}
+		try {
+			Visibility.parse(visibility);
+		} catch (IllegalArgumentException | NullPointerException e) {
+			warnings.accept("visibility must be any, prefer or only, got " + visibility + "; using " + d.visibility);
+			visibility = d.visibility;
+		}
 		try {
 			DecayMode.parse(boostDecayMode);
 		} catch (IllegalArgumentException e) {
@@ -193,6 +210,10 @@ public final class EntropyConfig {
 
 	public RateCurve curve() {
 		return new RateCurve(startN, cap, durationMinutes * 60.0);
+	}
+
+	public Visibility visibilityMode() {
+		return Visibility.parse(visibility);
 	}
 
 	public DecayMode decayMode() {

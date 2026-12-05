@@ -219,27 +219,79 @@ class BlockRemoverTest {
 	@Test
 	void onlyVisibleNeverClearsAFullyEnclosedBlock() {
 		FakeWorld world = solidCube(-3, 3);
-		BlockRemover.Settings visible = new BlockRemover.Settings(4, 30, Set.of(), false, true);
-		BlockRemover.Result result = BlockRemover.removeBlocks(world, 0, 0, 0, 40, visible, new Random(11));
+		BlockRemover.Settings only = new BlockRemover.Settings(4, 30, Set.of(), false, Visibility.ONLY, 0);
+		BlockRemover.Result result = BlockRemover.removeBlocks(world, 0, 0, 0, 40, only, new Random(11));
 		assertTrue(result.removed() > 0);
 		assertTrue(world.hiddenCleared.isEmpty(), "hidden blocks cleared: " + world.hiddenCleared);
 	}
 
 	@Test
-	void withoutOnlyVisibleEnclosedBlocksCanBeCleared() {
+	void anyVisibilityCanClearEnclosedBlocks() {
 		FakeWorld world = solidCube(-3, 3);
-		BlockRemover.Settings anything = new BlockRemover.Settings(4, 30, Set.of(), false, false);
-		BlockRemover.removeBlocks(world, 0, 0, 0, 150, anything, new Random(11));
+		BlockRemover.Settings any = new BlockRemover.Settings(4, 30, Set.of(), false, Visibility.ANY, 0);
+		BlockRemover.removeBlocks(world, 0, 0, 0, 150, any, new Random(11));
 		assertFalse(world.hiddenCleared.isEmpty());
 	}
 
 	@Test
-	void onlyVisibleOnABuriedBlockRemovesNothingWhenAllNeighboursAreSolid() {
-		FakeWorld world = solidCube(-1, 2);
-		world.blocks.remove(FakeWorld.key(0, 0, 0));
-		// Only the centre was removed, so all 26 remaining blocks are visible from the hole or outside.
-		BlockRemover.Settings visible = new BlockRemover.Settings(2, 30, Set.of(), false, true);
-		BlockRemover.Result result = BlockRemover.removeBlocks(world, 0, 0, 0, 5, visible, new Random(3));
-		assertEquals(5, result.removed());
+	void onlyVisibleRemovesNothingInsideSolidRock() {
+		// The drawn region [-3, 2]^3 lies deep inside a 12x12x12 block of stone.
+		FakeWorld world = solidCube(-6, 6);
+		BlockRemover.Settings only = new BlockRemover.Settings(3, 30, Set.of(), false, Visibility.ONLY, 0);
+		BlockRemover.Result result = BlockRemover.removeBlocks(world, 0, 0, 0, 20, only, new Random(5));
+		assertEquals(0, result.removed());
+	}
+
+	@Test
+	void preferVisibleFallsBackToBuriedBlocksInsideSolidRock() {
+		FakeWorld world = solidCube(-6, 6);
+		BlockRemover.Settings prefer = new BlockRemover.Settings(3, 30, Set.of(), false, Visibility.PREFER, 0);
+		BlockRemover.Result result = BlockRemover.removeBlocks(world, 0, 0, 0, 20, prefer, new Random(5));
+		assertEquals(20, result.removed());
+	}
+
+	@Test
+	void preferVisibleChoosesAVisibleBlockWhenOneIsFound() {
+		FakeWorld world = solidCube(-3, 3);
+		BlockRemover.Settings prefer = new BlockRemover.Settings(4, 60, Set.of(), false, Visibility.PREFER, 0);
+		BlockRemover.removeBlocks(world, 0, 0, 0, 1, prefer, new Random(2));
+		assertEquals(1, world.cleared.size());
+		assertTrue(world.hiddenCleared.isEmpty());
+	}
+
+	@Test
+	void blocksCloserThanMinDistanceAreNeverRemoved() {
+		FakeWorld world = solidCube(-8, 8);
+		int minDistance = 5;
+		BlockRemover.Settings settings = new BlockRemover.Settings(8, 10, Set.of(), false, Visibility.ANY, minDistance);
+		BlockRemover.removeBlocks(world, 0, 0, 0, 3000, settings, new Random(21));
+		assertFalse(world.cleared.isEmpty());
+		for (String key : world.cleared) {
+			String[] parts = key.split(",");
+			int x = Integer.parseInt(parts[0]);
+			int y = Integer.parseInt(parts[1]);
+			int z = Integer.parseInt(parts[2]);
+			assertTrue(x * x + y * y + z * z >= minDistance * minDistance, "too close: " + key);
+		}
+	}
+
+	@Test
+	void blocksAtExactlyMinDistanceMayBeRemoved() {
+		FakeWorld world = new FakeWorld();
+		world.put(5, 0, 0, "minecraft:stone");
+		BlockRemover.Settings settings = new BlockRemover.Settings(6, 20000, Set.of(), false, Visibility.ANY, 5);
+		BlockRemover.Result result = BlockRemover.removeBlocks(world, 0, 0, 0, 1, settings, new Random(8));
+		assertEquals(1, result.removed());
+	}
+
+	@Test
+	void obsidianIsNotRemovedWhenProtected() {
+		FakeWorld world = new FakeWorld();
+		world.put(3, 0, 0, "minecraft:obsidian");
+		BlockRemover.Settings settings = new BlockRemover.Settings(
+				4, 20000, ProtectedBlocks.merged(Set.of()), false, Visibility.PREFER, 0);
+		BlockRemover.Result result = BlockRemover.removeBlocks(world, 0, 0, 0, 1, settings, new Random(8));
+		assertEquals(0, result.removed());
+		assertTrue(world.cleared.isEmpty());
 	}
 }

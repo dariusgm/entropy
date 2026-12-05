@@ -6,6 +6,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import io.github.dariusgm.entropy.config.EntropyConfig;
+import io.github.dariusgm.entropy.core.Visibility;
 import java.io.IOException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -78,13 +79,17 @@ final class EntropyCommands {
 									return ok(ctx, "Start N set to " + startN + " blocks/s");
 								})))
 				.then(Commands.literal("visible")
-						.then(Commands.literal("on").executes(ctx -> {
-							manager.setOnlyVisible(true);
-							return ok(ctx, "Only visible blocks are removed");
-						}))
-						.then(Commands.literal("off").executes(ctx -> {
-							manager.setOnlyVisible(false);
-							return ok(ctx, "Hidden blocks are removed too");
+						.then(visibilityLiteral(manager, "prefer", Visibility.PREFER,
+								"Visible blocks first, buried ones as a fallback"))
+						.then(visibilityLiteral(manager, "only", Visibility.ONLY, "Only visible blocks are removed"))
+						.then(visibilityLiteral(manager, "any", Visibility.ANY, "Any block may be removed")))
+				.then(Commands.literal("distance")
+						.then(Commands.argument("blocks", IntegerArgumentType.integer(0, 64)).executes(ctx -> {
+							int blocks = IntegerArgumentType.getInteger(ctx, "blocks");
+							if (!manager.setMinDistance(blocks)) {
+								return fail(ctx, "Distance must be smaller than the radius (" + manager.config().radius + ")");
+							}
+							return ok(ctx, "No blocks are removed within " + blocks + " blocks of the player");
 						})))
 				.then(Commands.literal("duration")
 						.then(Commands.argument("minutes", DoubleArgumentType.doubleArg(0.01, 100_000.0))
@@ -97,6 +102,14 @@ final class EntropyCommands {
 						.then(Commands.argument("item", StringArgumentType.string())
 								.then(Commands.argument("factor", DoubleArgumentType.doubleArg(1.0, 100.0))
 										.executes(EntropyCommands::boost)))));
+	}
+
+	private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> visibilityLiteral(
+			EntropyManager manager, String name, Visibility visibility, String message) {
+		return Commands.literal(name).executes(ctx -> {
+			manager.setVisibility(visibility);
+			return ok(ctx, message);
+		});
 	}
 
 	private static int boost(CommandContext<CommandSourceStack> ctx) {
@@ -116,8 +129,9 @@ final class EntropyCommands {
 		EntropyConfig c = manager.config();
 		CommandSourceStack source = ctx.getSource();
 		String header = String.format(
-				"Entropy active=%s radius=%d startN=%.1f cap=%.1f durationMin=%.1f onlyVisible=%s debug=%s",
-				manager.isActive(), c.radius, c.startN, c.cap, c.durationMinutes, c.onlyVisible, c.debug);
+				"Entropy active=%s radius=%d minDistance=%d startN=%.1f cap=%.1f durationMin=%.1f visibility=%s debug=%s",
+				manager.isActive(), c.radius, c.minDistance, c.startN, c.cap, c.durationMinutes, c.visibility,
+				c.debug);
 		source.sendSuccess(() -> Component.literal(header), false);
 		ServerPlayer player = source.getPlayer();
 		if (player != null) {

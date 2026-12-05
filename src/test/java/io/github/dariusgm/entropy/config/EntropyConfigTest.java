@@ -39,6 +39,7 @@ class EntropyConfigTest {
 	void defaultProtectedBlocksCoverPortalsAndCommandBlocks() {
 		List<String> blocks = EntropyConfig.defaultProtectedBlocks();
 		assertTrue(blocks.contains("minecraft:bedrock"));
+		assertTrue(blocks.contains("minecraft:obsidian"));
 		assertTrue(blocks.contains("minecraft:nether_portal"));
 		assertTrue(blocks.contains("minecraft:end_portal_frame"));
 		assertTrue(blocks.contains("minecraft:command_block"));
@@ -98,7 +99,8 @@ class EntropyConfigTest {
 		EntropyConfig config = EntropyConfig.defaults();
 		config.radius = 7;
 		config.cap = 33.5;
-		config.onlyVisible = false;
+		config.visibility = "any";
+		config.minDistance = 3;
 		config.deleteBlockEntities = true;
 		config.includeCreative = true;
 		config.items.put("minecraft:emerald", new EntropyConfig.ItemSetting(90.0, 1.8));
@@ -108,7 +110,8 @@ class EntropyConfigTest {
 		EntropyConfig loaded = EntropyConfig.loadOrCreate(file, msg -> { });
 		assertEquals(7, loaded.radius);
 		assertEquals(33.5, loaded.cap, 1e-12);
-		assertFalse(loaded.onlyVisible);
+		assertEquals("any", loaded.visibility);
+		assertEquals(3, loaded.minDistance);
 		assertTrue(loaded.deleteBlockEntities);
 		assertTrue(loaded.includeCreative);
 		assertEquals(1.8, loaded.items.get("minecraft:emerald").boostFactor, 1e-12);
@@ -191,7 +194,8 @@ class EntropyConfigTest {
 		assertEquals(500.0, config.cap, 1e-12);
 		assertEquals(20.0, config.durationMinutes, 1e-12);
 		assertEquals(60, config.maxBlocksPerTick);
-		assertTrue(config.onlyVisible);
+		assertEquals("prefer", config.visibility);
+		assertEquals(5, config.minDistance);
 		assertEquals(1200.0, config.curve().durationSeconds(), 1e-12);
 		assertEquals(20.0, config.curve().rateAt(0.0), 1e-9);
 		assertEquals(500.0, config.curve().rateAt(1200.0), 1e-9);
@@ -229,6 +233,26 @@ class EntropyConfigTest {
 		List<String> warnings = new ArrayList<>();
 		config.normalize(warnings::add);
 		assertEquals(EntropyConfig.defaults().startN, config.startN, 1e-12);
+		assertEquals(1, warnings.size());
+	}
+
+	@Test
+	void unknownVisibilityFallsBackToPrefer() {
+		EntropyConfig config = EntropyConfig.defaults();
+		config.visibility = "sometimes";
+		List<String> warnings = new ArrayList<>();
+		config.normalize(warnings::add);
+		assertEquals("prefer", config.visibility);
+		assertEquals(1, warnings.size());
+	}
+
+	@Test
+	void minDistanceOutOfRangeIsReplaced() {
+		EntropyConfig config = EntropyConfig.defaults();
+		config.minDistance = -1;
+		List<String> warnings = new ArrayList<>();
+		config.normalize(warnings::add);
+		assertEquals(5, config.minDistance);
 		assertEquals(1, warnings.size());
 	}
 }

@@ -6,7 +6,9 @@ import io.github.dariusgm.entropy.core.BlockRemover;
 import io.github.dariusgm.entropy.core.DecayMode;
 import io.github.dariusgm.entropy.core.MilestoneTracker;
 import io.github.dariusgm.entropy.core.PlayerEntropy;
+import io.github.dariusgm.entropy.core.ProtectedBlocks;
 import io.github.dariusgm.entropy.core.RateCurve;
+import io.github.dariusgm.entropy.core.Visibility;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -142,6 +144,8 @@ public final class EntropyManager {
 
 	void setRadius(int radius) {
 		config.radius = radius;
+		// Keep the no-removal zone smaller than the cube, otherwise nothing could be removed.
+		config.minDistance = Math.min(config.minDistance, radius - 1);
 	}
 
 	/** Returns false if the cap would fall below the start N. */
@@ -162,8 +166,17 @@ public final class EntropyManager {
 		return true;
 	}
 
-	void setOnlyVisible(boolean onlyVisible) {
-		config.onlyVisible = onlyVisible;
+	void setVisibility(Visibility visibility) {
+		config.visibility = visibility.name().toLowerCase(java.util.Locale.ROOT);
+	}
+
+	/** Returns false if the distance would not fit into the radius. */
+	boolean setMinDistance(int blocks) {
+		if (blocks >= config.radius) {
+			return false;
+		}
+		config.minDistance = blocks;
+		return true;
 	}
 
 	void setDurationMinutes(double minutes) {
@@ -183,7 +196,7 @@ public final class EntropyManager {
 
 	/** Recomputes caches that depend on the configuration. Call after any config change. */
 	void refresh() {
-		protectedBlocks = new HashSet<>(config.protectedBlocks);
+		protectedBlocks = ProtectedBlocks.merged(config.protectedBlocks);
 		trackedItems = new HashSet<>(config.items.keySet());
 		decayMode = config.decayMode();
 	}
@@ -254,9 +267,10 @@ public final class EntropyManager {
 
 	/** Removes up to {@code n} blocks at random positions in the cube around {@code center}. */
 	private int removeBlocks(ServerLevel level, BlockPos center, int n, Stats s) {
-		int attempts = config.onlyVisible ? MAX_ATTEMPTS_PER_VISIBLE_BLOCK : MAX_ATTEMPTS_PER_BLOCK;
+		Visibility visibility = config.visibilityMode();
+		int attempts = visibility == Visibility.ANY ? MAX_ATTEMPTS_PER_BLOCK : MAX_ATTEMPTS_PER_VISIBLE_BLOCK;
 		BlockRemover.Settings settings = new BlockRemover.Settings(
-				config.radius, attempts, protectedBlocks, config.deleteBlockEntities, config.onlyVisible);
+				config.radius, attempts, protectedBlocks, config.deleteBlockEntities, visibility, config.minDistance);
 		BlockRemover.Result result = BlockRemover.removeBlocks(
 				new LevelBlockAccess(level), center.getX(), center.getY(), center.getZ(), n, settings, random);
 		s.drawn += result.drawn();

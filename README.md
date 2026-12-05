@@ -7,9 +7,9 @@ Ein Fabric-Mod für Minecraft Java (26.3) · A Fabric mod for Minecraft Java (26
 
 ## Was der Mod macht
 
-**Deutsch.** Rund um jeden Spieler lösen sich Blöcke in einem Würfel zufällig auf (Standard: Radius 32, also 64³). Jede Sekunde werden N Blöcke entfernt (gleichmäßig über die 20 Ticks verteilt). N steigt exponentiell von 20 auf 500 nach 20 Minuten und bleibt dann dort. Standardmäßig werden nur sichtbare Blöcke entfernt, also solche, die an Luft oder Flüssigkeit grenzen. Sammelt man bestimmte Items ein, springt die Zeit vorwärts und/oder die Rate wird kurzzeitig erhöht. Der Mod ist standardmäßig inaktiv und wird mit `/entropy start` aktiviert.
+**Deutsch.** Rund um jeden Spieler lösen sich Blöcke in einem Würfel zufällig auf (Standard: Radius 32, also 64³). Jede Sekunde werden N Blöcke entfernt (gleichmäßig über die 20 Ticks verteilt). N steigt exponentiell von 20 auf 500 nach 20 Minuten und bleibt dann dort. Sichtbare Blöcke (an Luft oder Flüssigkeit grenzend) kommen zuerst dran, unter der Erde werden notfalls auch eingeschlossene Blöcke entfernt. Im Umkreis von 5 Blöcken um den Spieler wird nichts entfernt. Bedrock, Obsidian und Portale sind immer geschützt. Sammelt man bestimmte Items ein, springt die Zeit vorwärts und/oder die Rate wird kurzzeitig erhöht. Der Mod ist standardmäßig inaktiv und wird mit `/entropy start` aktiviert.
 
-**English.** Blocks in a cube around each player slowly dissolve into air (default radius 32, i.e. 64³). Every second N blocks are removed (spread evenly over the 20 ticks). N grows exponentially from 20 to 500 over 20 minutes and then stays there. By default only visible blocks are removed, i.e. blocks next to air or fluid. Collecting certain items jumps the clock forward and/or temporarily boosts the rate. The mod is inactive until `/entropy start`.
+**English.** Blocks in a cube around each player slowly dissolve into air (default radius 32, i.e. 64³). Every second N blocks are removed (spread evenly over the 20 ticks). N grows exponentially from 20 to 500 over 20 minutes and then stays there. Visible blocks (next to air or fluid) are preferred; underground, buried blocks are removed as a fallback. Nothing within 5 blocks of the player is removed. Bedrock, obsidian and portals are always protected. Collecting certain items jumps the clock forward and/or temporarily boosts the rate. The mod is inactive until `/entropy start`.
 
 Der Mod läuft ausschließlich serverseitig und funktioniert auf dem Dedicated Server und im Einzelspieler. / The mod is server-side only and works on dedicated servers and in singleplayer.
 
@@ -32,7 +32,8 @@ All commands need permission level 2 (game master). Changes take effect immediat
 | `/entropy radius <n>` | Radius des Würfels (1–128) / Cube radius (1–128) |
 | `/entropy start-n <n>` | Start-N in Blöcken/s / Start N in blocks/s |
 | `/entropy cap <n>` | Maximales N in Blöcken/s / Maximum N in blocks/s |
-| `/entropy visible on\|off` | Nur sichtbare Blöcke entfernen / Remove only visible blocks |
+| `/entropy visible prefer\|only\|any` | Sichtbarkeit: sichtbar zuerst (Standard), nur sichtbar, beliebig / visible first (default), visible only, any |
+| `/entropy distance <n>` | Mindestabstand zum Spieler in Blöcken (0–64) / minimum distance to the player in blocks (0–64) |
 | `/entropy duration <min>` | Zeit bis zum Cap in Minuten / Minutes until the cap is reached |
 | `/entropy boost <item> <faktor>` | Boost-Faktor eines Items setzen / Sets the boost factor for an item |
 | `/entropy debug on\|off` | Debug-Logging ein/aus / Debug logging on/off |
@@ -48,12 +49,13 @@ Datei / file: `config/entropy.json` (wird beim ersten Start mit Standardwerten a
 | `startN` | 20 | N zu Beginn, Blöcke pro Sekunde / N at the start, blocks per second |
 | `cap` | 500 | N nach `durationMinutes`, danach konstant (≤ 10000) / N after `durationMinutes`, constant afterwards |
 | `durationMinutes` | 20 | Zeit bis zum Cap / time until the cap |
-| `onlyVisible` | true | Nur Blöcke entfernen, die an Luft oder Flüssigkeit grenzen / only remove blocks next to air or fluid |
+| `visibility` | `prefer` | `prefer`: sichtbare Blöcke zuerst, sonst eingeschlossene (funktioniert unter der Erde) / visible first, buried as fallback (works underground); `only`: nur sichtbare / visible only; `any`: beliebig / any |
+| `minDistance` | 5 | Blöcke näher als dies am Spieler werden nie entfernt / blocks closer than this to the player are never removed |
 | `maxBlocksPerTick` | 60 | Hartes Limit pro Spieler und Tick / hard limit per player and tick |
 | `boostDecaySeconds` | 30 | Abklingzeit eines Boosts / decay time of a boost |
 | `boostDecayMode` | `linear` | `linear` oder `exponential` / `linear` or `exponential` |
 | `items` | Bruchstein, Roheisen, Eisenerz, Diamant / cobblestone, raw iron, iron ore, diamond | Pro Item `timeJumpSeconds` und `boostFactor` / per item `timeJumpSeconds` and `boostFactor` |
-| `protectedBlocks` | Bedrock, Spawner, Portale und Portalrahmen, Command Blocks, Barrier, Structure Blocks / bedrock, spawners, portals and frames, command blocks, barrier, structure blocks | Diese Blöcke werden nie entfernt / never removed |
+| `protectedBlocks` | Bedrock, Obsidian, Spawner, Portale und Portalrahmen, Command Blocks, Barrier, Structure Blocks / bedrock, obsidian, spawners, portals and frames, command blocks, barrier, structure blocks | Diese Blöcke werden nie entfernt. Bedrock, Obsidian und Portale sind zusätzlich fest im Code geschützt, auch wenn sie in einer alten Config fehlen. / Never removed. Bedrock, obsidian and portals are also protected in code, even if an old config lacks them. |
 | `deleteBlockEntities` | false | Kisten, Öfen usw. bleiben standardmäßig erhalten / chests, furnaces etc. are kept by default |
 | `includeCreative` | false | Auch Spieler im Kreativmodus betreffen / also affect creative players |
 | `debug` | false | Debug-Logging / debug logging |
