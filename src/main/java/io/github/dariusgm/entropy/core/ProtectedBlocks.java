@@ -5,10 +5,10 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Blocks that are never removed, whatever the config says: bedrock, the portal blocks, and lava.
- * Lava is protected because it flows back into any hole. Water and obsidian are not here: they are
- * counted as removed without being cleared, see {@link ConsumedBlocks}. The config list can only
- * add to this set.
+ * Blocks that are never removed, whatever the config says: bedrock, the portal blocks and the dragon
+ * egg. Water, lava and obsidian are not here: they are counted as removed without being cleared, see
+ * {@link ConsumedBlocks}. End crystals are entities, not blocks, so block removal never touches them.
+ * The config list can only add to this set.
  */
 public final class ProtectedBlocks {
 
@@ -18,7 +18,7 @@ public final class ProtectedBlocks {
 			"minecraft:end_portal",
 			"minecraft:end_gateway",
 			"minecraft:end_portal_frame",
-			"minecraft:lava");
+			"minecraft:dragon_egg");
 
 	private ProtectedBlocks() {
 	}

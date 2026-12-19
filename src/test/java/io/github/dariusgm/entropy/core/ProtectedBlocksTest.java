@@ -22,17 +22,17 @@ class ProtectedBlocksTest {
 	}
 
 	@Test
-	void lavaIsAlwaysProtected() {
-		assertTrue(ProtectedBlocks.merged(List.of("minecraft:bedrock")).contains("minecraft:lava"));
+	void dragonEggIsAlwaysProtected() {
+		assertTrue(ProtectedBlocks.merged(List.of()).contains("minecraft:dragon_egg"));
 	}
 
 	@Test
-	void waterAndObsidianAreConsumedNotProtected() {
+	void waterLavaAndObsidianAreConsumedNotProtected() {
 		Set<String> all = ProtectedBlocks.merged(List.of());
-		assertFalse(all.contains("minecraft:water"));
-		assertFalse(all.contains("minecraft:obsidian"));
-		assertTrue(ConsumedBlocks.ALWAYS.contains("minecraft:water"));
-		assertTrue(ConsumedBlocks.ALWAYS.contains("minecraft:obsidian"));
+		for (String id : List.of("minecraft:water", "minecraft:lava", "minecraft:obsidian")) {
+			assertFalse(all.contains(id), id + " must not be protected");
+			assertTrue(ConsumedBlocks.ALWAYS.contains(id), id + " must be consumed");
+		}
 	}
 
 	@Test

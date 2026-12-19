@@ -39,7 +39,7 @@ class EntropyConfigTest {
 	void defaultProtectedBlocksCoverPortalsAndCommandBlocks() {
 		List<String> blocks = EntropyConfig.defaultProtectedBlocks();
 		assertTrue(blocks.contains("minecraft:bedrock"));
-		assertTrue(blocks.contains("minecraft:obsidian"));
+		assertFalse(blocks.contains("minecraft:obsidian"), "obsidian is consumed, not protected");
 		assertTrue(blocks.contains("minecraft:nether_portal"));
 		assertTrue(blocks.contains("minecraft:end_portal_frame"));
 		assertTrue(blocks.contains("minecraft:command_block"));
