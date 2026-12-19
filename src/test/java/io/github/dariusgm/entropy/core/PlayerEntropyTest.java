@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
-import java.util.Random;
 import org.junit.jupiter.api.Test;
 
 class PlayerEntropyTest {
@@ -39,10 +38,22 @@ class PlayerEntropyTest {
 
 	@Test
 	void blocksPerTickAreCappedByMaximum() {
+		RateCurve curve = new RateCurve(20.0, 500.0, 1200.0);
 		PlayerEntropy player = new PlayerEntropy();
-		player.addTimeJump(600.0);
-		int n = player.blocksThisTick(CURVE, 30.0, DecayMode.LINEAR, true, 3, new Random(5));
-		assertTrue(n <= 3);
+		player.addTimeJump(1200.0);
+		// 500 blocks per second would be 25 per tick; the limit holds it at 3.
+		assertEquals(3, player.blocksThisTick(curve, 30.0, DecayMode.LINEAR, 3));
+	}
+
+	@Test
+	void firstSecondRemovesTheStartN() {
+		RateCurve curve = new RateCurve(20.0, 500.0, 1200.0);
+		PlayerEntropy player = new PlayerEntropy();
+		int total = 0;
+		for (int tick = 0; tick < BlockBudget.TICKS_PER_SECOND; tick++) {
+			total += player.blocksThisTick(curve, 30.0, DecayMode.LINEAR, Integer.MAX_VALUE);
+		}
+		assertEquals(20, total);
 	}
 
 	@Test
@@ -70,7 +81,7 @@ class PlayerEntropyTest {
 		PlayerEntropy player = new PlayerEntropy();
 		player.addBoost(2.0);
 		player.addTimeJump(1000.0);
-		player.blocksThisTick(CURVE, 30.0, DecayMode.LINEAR, false, 10, new Random(2));
+		player.blocksThisTick(CURVE, 30.0, DecayMode.LINEAR, 10);
 		assertTrue(player.boosts().active().isEmpty());
 	}
 

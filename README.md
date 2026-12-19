@@ -7,9 +7,9 @@ Ein Fabric-Mod für Minecraft Java (26.3) · A Fabric mod for Minecraft Java (26
 
 ## Was der Mod macht
 
-**Deutsch.** Rund um jeden Spieler lösen sich Blöcke in einem Würfel zufällig auf (Standard: Radius 32, also 64³). Die Rate steigt über die Zeit exponentiell bis zu einem Cap. Sammelt man bestimmte Items ein, springt die Zeit vorwärts und/oder die Rate wird kurzzeitig erhöht. Der Mod ist standardmäßig inaktiv und wird mit `/entropy start` aktiviert.
+**Deutsch.** Rund um jeden Spieler lösen sich Blöcke in einem Würfel zufällig auf (Standard: Radius 32, also 64³). Jede Sekunde werden N Blöcke entfernt (gleichmäßig über die 20 Ticks verteilt). N steigt exponentiell von 20 auf 500 nach 20 Minuten und bleibt dann dort. Sichtbare Blöcke (an Luft oder Flüssigkeit grenzend) kommen zuerst dran, unter der Erde werden notfalls auch eingeschlossene Blöcke entfernt. Im Umkreis von 5 Blöcken um den Spieler wird nichts entfernt. Bedrock, Portale und Lava sind immer geschützt. Wasser und Obsidian zählen beim Abbau als entfernt, bleiben aber stehen, damit nicht sofort etwas nachfließt. Sammelt man bestimmte Items ein, springt die Zeit vorwärts und/oder die Rate wird kurzzeitig erhöht. Der Mod ist standardmäßig inaktiv und wird mit `/entropy start` aktiviert.
 
-**English.** Blocks in a cube around each player slowly dissolve into air (default radius 32, i.e. 64³). The rate grows exponentially up to a cap over time. Collecting certain items jumps the clock forward and/or temporarily boosts the rate. The mod is inactive until `/entropy start`.
+**English.** Blocks in a cube around each player slowly dissolve into air (default radius 32, i.e. 64³). Every second N blocks are removed (spread evenly over the 20 ticks). N grows exponentially from 20 to 500 over 20 minutes and then stays there. Visible blocks (next to air or fluid) are preferred; underground, buried blocks are removed as a fallback. Nothing within 5 blocks of the player is removed. Bedrock, portals and lava are always protected. Water and obsidian count as removed but stay in place, so nothing flows back in right after. Collecting certain items jumps the clock forward and/or temporarily boosts the rate. The mod is inactive until `/entropy start`.
 
 Der Mod läuft ausschließlich serverseitig und funktioniert auf dem Dedicated Server und im Einzelspieler. / The mod is server-side only and works on dedicated servers and in singleplayer.
 
@@ -28,9 +28,12 @@ All commands need permission level 2 (game master). Changes take effect immediat
 |---|---|
 | `/entropy start` / `stop` | Aktiviert bzw. deaktiviert den Mod / Enable or disable the mod |
 | `/entropy reset` | Setzt Zeit, Boosts und Item-Höchstwerte aller Spieler zurück / Resets time, boosts and item peaks for all players |
-| `/entropy status` | Zeigt Config und (für Spieler) elapsed, Rate, Boost / Shows config and, for players, elapsed, rate, boost |
+| `/entropy status` | Zeigt Config und (für Spieler) elapsed, N, Boost / Shows config and, for players, elapsed, N, boost |
 | `/entropy radius <n>` | Radius des Würfels (1–128) / Cube radius (1–128) |
-| `/entropy cap <n>` | Maximale Rate in Blöcken/s / Maximum rate in blocks/s |
+| `/entropy start-n <n>` | Start-N in Blöcken/s / Start N in blocks/s |
+| `/entropy cap <n>` | Maximales N in Blöcken/s / Maximum N in blocks/s |
+| `/entropy visible prefer\|only\|any` | Sichtbarkeit: sichtbar zuerst (Standard), nur sichtbar, beliebig / visible first (default), visible only, any |
+| `/entropy distance <n>` | Mindestabstand zum Spieler in Blöcken (0–64) / minimum distance to the player in blocks (0–64) |
 | `/entropy duration <min>` | Zeit bis zum Cap in Minuten / Minutes until the cap is reached |
 | `/entropy boost <item> <faktor>` | Boost-Faktor eines Items setzen / Sets the boost factor for an item |
 | `/entropy debug on\|off` | Debug-Logging ein/aus / Debug logging on/off |
@@ -43,23 +46,40 @@ Datei / file: `config/entropy.json` (wird beim ersten Start mit Standardwerten a
 | Feld / Field | Standard / Default | Bedeutung / Meaning |
 |---|---|---|
 | `radius` | 32 | Würfelradius in Blöcken / cube radius in blocks |
-| `start` | 0.2 | Start-Rate in Blöcken/s / start rate in blocks/s |
-| `cap` | 20 | Maximale Rate in Blöcken/s (≤ 10000) / maximum rate in blocks/s |
-| `durationMinutes` | 120 | Zeit bis zum Cap / time until the cap |
-| `poisson` | false | Anzahl pro Tick aus Poisson-Verteilung statt Bruchteil-Übertrag / draw per-tick count from a Poisson distribution instead of carrying fractions |
-| `maxBlocksPerTick` | 500 | Hartes Limit pro Spieler und Tick / hard limit per player and tick |
+| `startN` | 20 | N zu Beginn, Blöcke pro Sekunde / N at the start, blocks per second |
+| `cap` | 500 | N nach `durationMinutes`, danach konstant (≤ 10000) / N after `durationMinutes`, constant afterwards |
+| `durationMinutes` | 20 | Zeit bis zum Cap / time until the cap |
+| `visibility` | `prefer` | `prefer`: sichtbare Blöcke zuerst, sonst eingeschlossene (funktioniert unter der Erde) / visible first, buried as fallback (works underground); `only`: nur sichtbare / visible only; `any`: beliebig / any |
+| `minDistance` | 5 | Blöcke näher als dies am Spieler werden nie entfernt / blocks closer than this to the player are never removed |
+| `maxBlocksPerTick` | 60 | Hartes Limit pro Spieler und Tick / hard limit per player and tick |
 | `boostDecaySeconds` | 30 | Abklingzeit eines Boosts / decay time of a boost |
 | `boostDecayMode` | `linear` | `linear` oder `exponential` / `linear` or `exponential` |
 | `items` | Bruchstein, Roheisen, Eisenerz, Diamant / cobblestone, raw iron, iron ore, diamond | Pro Item `timeJumpSeconds` und `boostFactor` / per item `timeJumpSeconds` and `boostFactor` |
-| `protectedBlocks` | Bedrock, Spawner, Portale und Portalrahmen, Command Blocks, Barrier, Structure Blocks / bedrock, spawners, portals and frames, command blocks, barrier, structure blocks | Diese Blöcke werden nie entfernt / never removed |
+| `protectedBlocks` | Bedrock, Lava, Spawner, Portale und Portalrahmen, Command Blocks, Barrier, Structure Blocks / bedrock, lava, spawners, portals and frames, command blocks, barrier, structure blocks | Diese Blöcke werden nie entfernt. Bedrock, Portale und Lava sind zusätzlich fest im Code geschützt, auch wenn sie in einer alten Config fehlen. Wasser und Obsidian werden fest im Code als „verbraucht, nicht entfernt“ behandelt. / Never removed. Bedrock, portals and lava are also protected in code, even if an old config lacks them. Water and obsidian are fixed in code as consumed without being removed. |
 | `deleteBlockEntities` | false | Kisten, Öfen usw. bleiben standardmäßig erhalten / chests, furnaces etc. are kept by default |
 | `includeCreative` | false | Auch Spieler im Kreativmodus betreffen / also affect creative players |
 | `debug` | false | Debug-Logging / debug logging |
 
-Ungültige Werte werden durch Standardwerte ersetzt und im Log gemeldet. / Invalid values are replaced with defaults and reported in the log.
+Ungültige Werte werden durch Standardwerte ersetzt und im Log gemeldet. Eine Config im alten Format (`start`, `poisson`) wird beim Laden erkannt: Die Raten-Einstellungen werden dann auf die neuen Standardwerte gesetzt.
+Invalid values are replaced with defaults and reported in the log. A config in the old format (`start`, `poisson`) is detected on load and its rate settings are reset to the new defaults.
+
+**Verlauf mit den Standardwerten / Curve with the defaults:** N(t) = 20 · e^(t/τ) mit τ ≈ 373 s: 20/s (0 min), ~45/s (5 min), 100/s (10 min), ~224/s (15 min), 500/s (20 min).
+Items verschieben die Uhr (`timeJumpSeconds`) oder erhöhen N kurzzeitig (`boostFactor`). / Items move the clock (`timeJumpSeconds`) or raise N briefly (`boostFactor`).
 
 Spieler im Zuschauermodus sind immer ausgenommen. Der Mod setzt beim Tod, beim Respawn und beim Serverstart den Zustand zurück.
 Spectators are always excluded. The state resets on death, respawn and server start.
+
+## Schnellinstallation (Linux) / Quick install (Linux)
+
+Das Skript `install-linux.sh` holt die `.jar` aus dem letzten erfolgreichen Build auf GitHub, entpackt sie und kopiert sie nach `~/.minecraft/mods`. Alte `entropy-*.jar`-Dateien werden dabei ersetzt. Voraussetzung: [GitHub CLI](https://cli.github.com/) mit `gh auth login` (für den Download von Build-Artefakten ist ein Login nötig). Minecraft vorher schließen.
+The script `install-linux.sh` fetches the jar from the latest successful build on GitHub, unpacks it and copies it to `~/.minecraft/mods`. Old `entropy-*.jar` files are replaced. Requires the [GitHub CLI](https://cli.github.com/) with `gh auth login` (downloading build artifacts needs a login). Close Minecraft first.
+
+```
+./install-linux.sh                          # nach ~/.minecraft/mods / into ~/.minecraft/mods
+./install-linux.sh /pfad/zu/mods            # anderer Ordner / another folder
+```
+
+Die Fabric API muss separat im selben Ordner liegen (nur eine Datei). / The Fabric API must be in the same folder separately (only one file).
 
 ## Bauen / Build
 

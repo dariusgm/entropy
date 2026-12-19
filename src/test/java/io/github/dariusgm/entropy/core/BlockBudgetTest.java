@@ -3,90 +3,120 @@ package io.github.dariusgm.entropy.core;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.Random;
 import org.junit.jupiter.api.Test;
 
 class BlockBudgetTest {
 
-	@Test
-	void accumulatesFractionalBlocksAcrossTicks() {
-		BlockBudget budget = new BlockBudget();
-		Random random = new Random(1);
-		// 10 blocks per second = 0.5 per tick, so every second tick yields one block.
+	private static int[] oneSecond(BlockBudget budget, double n) {
+		int[] ticks = new int[BlockBudget.TICKS_PER_SECOND];
+		for (int i = 0; i < ticks.length; i++) {
+			ticks[i] = budget.nextTick(n);
+		}
+		return ticks;
+	}
+
+	private static int sum(int[] values) {
 		int total = 0;
-		for (int tick = 0; tick < 40; tick++) {
-			total += budget.nextTick(10.0, false, random);
+		for (int v : values) {
+			total += v;
+		}
+		return total;
+	}
+
+	@Test
+	void evenNumberIsSpreadEvenlyOverTwentyTicks() {
+		int[] ticks = oneSecond(new BlockBudget(), 100.0);
+		for (int count : ticks) {
+			assertEquals(5, count);
+		}
+	}
+
+	@Test
+	void remainderGoesToTheFirstTicks() {
+		int[] ticks = oneSecond(new BlockBudget(), 107.0);
+		assertEquals(107, sum(ticks));
+		for (int i = 0; i < ticks.length; i++) {
+			assertEquals(i < 7 ? 6 : 5, ticks[i], "tick " + i);
+		}
+	}
+
+	@Test
+	void smallNIsSpreadOverFirstTicksOnly() {
+		int[] ticks = oneSecond(new BlockBudget(), 3.0);
+		assertEquals(3, sum(ticks));
+		assertEquals(1, ticks[0]);
+		assertEquals(1, ticks[2]);
+		assertEquals(0, ticks[3]);
+	}
+
+	@Test
+	void fractionalNIsCarriedToTheNextSecond() {
+		BlockBudget budget = new BlockBudget();
+		assertEquals(10, sum(oneSecond(budget, 10.5)));
+		assertEquals(0.5, budget.carry(), 1e-12);
+		assertEquals(11, sum(oneSecond(budget, 10.5)));
+		assertEquals(0.0, budget.carry(), 1e-12);
+	}
+
+	@Test
+	void nIsOnlyReadOnTheFirstTickOfEachSecond() {
+		BlockBudget budget = new BlockBudget();
+		assertEquals(1, budget.nextTick(20.0));
+		int total = 1;
+		for (int i = 1; i < BlockBudget.TICKS_PER_SECOND; i++) {
+			total += budget.nextTick(100_000.0);
 		}
 		assertEquals(20, total);
+		// The new value is picked up in the next second.
+		assertTrue(budget.nextTick(100_000.0) > 1);
 	}
 
 	@Test
 	void carryStaysBelowOne() {
 		BlockBudget budget = new BlockBudget();
-		Random random = new Random(1);
-		for (int tick = 0; tick < 1000; tick++) {
-			budget.nextTick(7.3, false, random);
+		for (int tick = 0; tick < 2000; tick++) {
+			budget.nextTick(7.3);
 			assertTrue(budget.carry() >= 0.0 && budget.carry() < 1.0, "carry=" + budget.carry());
 		}
 	}
 
 	@Test
-	void zeroRateProducesNothing() {
+	void zeroNegativeAndNonFiniteNProduceNothing() {
 		BlockBudget budget = new BlockBudget();
-		Random random = new Random(1);
 		for (int tick = 0; tick < 100; tick++) {
-			assertEquals(0, budget.nextTick(0.0, false, random));
-			assertEquals(0, budget.nextTick(0.0, true, random));
+			assertEquals(0, budget.nextTick(0.0));
 		}
+		budget.reset();
+		assertEquals(0, sum(oneSecond(budget, -5.0)));
+		assertEquals(0, sum(oneSecond(budget, Double.NaN)));
+		assertEquals(0, sum(oneSecond(budget, Double.POSITIVE_INFINITY)));
+	}
+
+	@Test
+	void resetClearsCarryAndSecondPhase() {
+		BlockBudget budget = new BlockBudget();
+		budget.nextTick(10.5);
+		assertEquals(0.5, budget.carry(), 1e-12);
+		budget.reset();
+		assertEquals(0.0, budget.carry(), 1e-12);
+		// After a reset the next call starts a new second.
+		assertEquals(20, sum(oneSecond(budget, 20.0)));
 	}
 
 	@Test
 	void curveIntegralReachesExpectedBlockCount() {
-		// Integral of the curve over the duration: (cap - start) * duration / ln(cap / start).
-		RateCurve curve = new RateCurve(1.0, 100.0, 600.0);
+		// Integral of 20 -> 500 over 20 minutes: (cap - start) * duration / ln(cap / start).
+		RateCurve curve = new RateCurve(20.0, 500.0, 1200.0);
 		PlayerEntropy player = new PlayerEntropy();
-		Random random = new Random(7);
 		long total = 0;
-		int ticks = 600 * 20;
+		int ticks = 1200 * BlockBudget.TICKS_PER_SECOND;
 		for (int tick = 0; tick < ticks; tick++) {
-			total += player.blocksThisTick(curve, 30.0, DecayMode.LINEAR, false, Integer.MAX_VALUE, random);
+			total += player.blocksThisTick(curve, 30.0, DecayMode.LINEAR, Integer.MAX_VALUE);
 			player.advanceTick();
 		}
-		double expected = (100.0 - 1.0) * 600.0 / Math.log(100.0);
-		// The per-tick rate is sampled at the start of each tick (left Riemann sum), which
-		// underestimates by about dt/2 * (cap - start) = 2.5 blocks. Allow 0.1 % in total.
-		assertEquals(expected, total, expected * 0.001);
-	}
-
-	@Test
-	void poissonModeHasExpectedMeanPerTick() {
-		BlockBudget budget = new BlockBudget();
-		Random random = new Random(42);
-		// 100 blocks per second = mean 5 per tick.
-		long total = 0;
-		int ticks = 20000;
-		for (int tick = 0; tick < ticks; tick++) {
-			total += budget.nextTick(100.0, true, random);
-		}
-		assertEquals(5.0, total / (double) ticks, 0.1);
-	}
-
-	@Test
-	void resetClearsCarry() {
-		BlockBudget budget = new BlockBudget();
-		Random random = new Random(1);
-		budget.nextTick(10.0, false, random); // 0.5 carried
-		assertEquals(0.5, budget.carry(), 1e-12);
-		budget.reset();
-		assertEquals(0.0, budget.carry(), 1e-12);
-	}
-
-	@Test
-	void poissonModeLeavesCarryUntouched() {
-		BlockBudget budget = new BlockBudget();
-		Random random = new Random(1);
-		budget.nextTick(10.0, false, random); // carry = 0.5
-		budget.nextTick(100.0, true, random);
-		assertEquals(0.5, budget.carry(), 1e-12);
+		double expected = (500.0 - 20.0) * 1200.0 / Math.log(500.0 / 20.0);
+		// N is sampled at the start of each second (left Riemann sum), which underestimates the
+		// integral by about (cap - start) / 2 = 240 blocks. Allow 0.5 % in total.
+		assertEquals(expected, total, expected * 0.005);
 	}
 }

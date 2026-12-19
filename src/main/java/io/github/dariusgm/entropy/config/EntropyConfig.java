@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import io.github.dariusgm.entropy.core.DecayMode;
 import io.github.dariusgm.entropy.core.RateCurve;
+import io.github.dariusgm.entropy.core.Visibility;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
@@ -28,20 +29,33 @@ public final class EntropyConfig {
 	public static final double MAX_CAP = 10_000.0;
 
 	public int radius = 32;
-	public double start = 0.2;
-	public double cap = 20.0;
-	public double durationMinutes = 120.0;
-	public boolean poisson = false;
-	public int maxBlocksPerTick = 500;
+	/** N, the number of blocks removed per second at the start. */
+	public double startN = 20.0;
+	/** N after {@link #durationMinutes}; N stays here afterwards. */
+	public double cap = 500.0;
+	public double durationMinutes = 20.0;
+	public int maxBlocksPerTick = 60;
+	/**
+	 * {@code prefer}: visible blocks first, buried ones if nothing visible is found (works underground).
+	 * {@code only}: visible blocks only. {@code any}: any block.
+	 */
+	public String visibility = "prefer";
+	/** Blocks closer than this to the player (in blocks) are never removed. */
+	public int minDistance = 5;
 	public double boostDecaySeconds = 30.0;
 	public String boostDecayMode = "linear";
 	public Map<String, ItemSetting> items = defaultItems();
 	public List<String> protectedBlocks = defaultProtectedBlocks();
-	/** Blocks that use up a removal but stay in the world (fluids and obsidian refill otherwise). */
-	public List<String> consumedWithoutClearing = defaultConsumedWithoutClearing();
 	public boolean deleteBlockEntities = false;
 	public boolean includeCreative = false;
 	public boolean debug = false;
+
+	/**
+	 * Legacy fields of config files written before version 0.2. They are null in new files and only
+	 * set when an old file is read; {@link #normalize} then resets the rate settings.
+	 */
+	public Double start;
+	public Boolean poisson;
 
 	public static final class ItemSetting {
 		public double timeJumpSeconds;
@@ -68,6 +82,9 @@ public final class EntropyConfig {
 	public static List<String> defaultProtectedBlocks() {
 		return new ArrayList<>(List.of(
 				"minecraft:bedrock",
+				"minecraft:obsidian",
+				"minecraft:water",
+				"minecraft:lava",
 				"minecraft:spawner",
 				"minecraft:trial_spawner",
 				"minecraft:nether_portal",
@@ -79,10 +96,6 @@ public final class EntropyConfig {
 				"minecraft:repeating_command_block",
 				"minecraft:barrier",
 				"minecraft:structure_block"));
-	}
-
-	public static List<String> defaultConsumedWithoutClearing() {
-		return new ArrayList<>(List.of("minecraft:water", "minecraft:obsidian"));
 	}
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -126,17 +139,28 @@ public final class EntropyConfig {
 	/** Replaces invalid values with defaults and reports each replacement. */
 	public void normalize(Consumer<String> warnings) {
 		EntropyConfig d = defaults();
+		if (start != null || poisson != null) {
+			warnings.accept("Old config format (start/poisson) found; the rate settings were reset to "
+					+ "startN=" + d.startN + ", cap=" + d.cap + ", durationMinutes=" + d.durationMinutes
+					+ ", maxBlocksPerTick=" + d.maxBlocksPerTick);
+			start = null;
+			poisson = null;
+			startN = d.startN;
+			cap = d.cap;
+			durationMinutes = d.durationMinutes;
+			maxBlocksPerTick = d.maxBlocksPerTick;
+		}
 		if (radius < 1 || radius > 128) {
 			warnings.accept("radius must be 1..128, got " + radius + "; using " + d.radius);
 			radius = d.radius;
 		}
-		if (!(start > 0.0) || !Double.isFinite(start)) {
-			warnings.accept("start must be > 0, got " + start + "; using " + d.start);
-			start = d.start;
+		if (!(startN > 0.0) || !Double.isFinite(startN) || startN > MAX_CAP) {
+			warnings.accept("startN must be > 0 and <= " + MAX_CAP + ", got " + startN + "; using " + d.startN);
+			startN = d.startN;
 		}
-		if (!(cap >= start) || cap > MAX_CAP || !Double.isFinite(cap)) {
-			warnings.accept("cap must be >= start and <= " + MAX_CAP + ", got " + cap + "; using " + d.cap);
-			cap = Math.max(d.cap, start);
+		if (!(cap >= startN) || cap > MAX_CAP || !Double.isFinite(cap)) {
+			warnings.accept("cap must be >= startN and <= " + MAX_CAP + ", got " + cap + "; using " + d.cap);
+			cap = Math.max(d.cap, startN);
 		}
 		if (!(durationMinutes > 0.0) || !Double.isFinite(durationMinutes)) {
 			warnings.accept("durationMinutes must be > 0, got " + durationMinutes + "; using " + d.durationMinutes);
@@ -149,6 +173,16 @@ public final class EntropyConfig {
 		if (!(boostDecaySeconds > 0.0) || !Double.isFinite(boostDecaySeconds)) {
 			warnings.accept("boostDecaySeconds must be > 0, got " + boostDecaySeconds + "; using " + d.boostDecaySeconds);
 			boostDecaySeconds = d.boostDecaySeconds;
+		}
+		if (minDistance < 0 || minDistance > 64) {
+			warnings.accept("minDistance must be 0..64, got " + minDistance + "; using " + d.minDistance);
+			minDistance = d.minDistance;
+		}
+		try {
+			Visibility.parse(visibility);
+		} catch (IllegalArgumentException | NullPointerException e) {
+			warnings.accept("visibility must be any, prefer or only, got " + visibility + "; using " + d.visibility);
+			visibility = d.visibility;
 		}
 		try {
 			DecayMode.parse(boostDecayMode);
@@ -174,13 +208,14 @@ public final class EntropyConfig {
 		if (protectedBlocks == null) {
 			protectedBlocks = defaultProtectedBlocks();
 		}
-		if (consumedWithoutClearing == null) {
-			consumedWithoutClearing = defaultConsumedWithoutClearing();
-		}
 	}
 
 	public RateCurve curve() {
-		return new RateCurve(start, cap, durationMinutes * 60.0);
+		return new RateCurve(startN, cap, durationMinutes * 60.0);
+	}
+
+	public Visibility visibilityMode() {
+		return Visibility.parse(visibility);
 	}
 
 	public DecayMode decayMode() {

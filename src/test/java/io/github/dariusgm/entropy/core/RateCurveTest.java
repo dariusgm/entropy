@@ -64,4 +64,14 @@ class RateCurveTest {
 		RateCurve curve = new RateCurve(2.0, 10.0, 600.0);
 		assertEquals(2.0, curve.rateAt(-50.0), 1e-12);
 	}
+
+	@Test
+	void defaultCurveGoesFrom20To500InTwentyMinutes() {
+		RateCurve curve = new RateCurve(20.0, 500.0, 1200.0);
+		assertEquals(20.0, curve.rateAt(0.0), 1e-9);
+		// Halfway in time: 20 * sqrt(500 / 20) = 100.
+		assertEquals(100.0, curve.rateAt(600.0), 1e-9);
+		assertEquals(500.0, curve.rateAt(1200.0), 1e-9);
+		assertEquals(500.0, curve.rateAt(5000.0), 1e-12);
+	}
 }

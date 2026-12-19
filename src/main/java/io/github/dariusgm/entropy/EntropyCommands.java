@@ -6,6 +6,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import io.github.dariusgm.entropy.config.EntropyConfig;
+import io.github.dariusgm.entropy.core.Visibility;
 import java.io.IOException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -64,10 +65,32 @@ final class EntropyCommands {
 								DoubleArgumentType.doubleArg(0.0001, EntropyConfig.MAX_CAP)).executes(ctx -> {
 									double cap = DoubleArgumentType.getDouble(ctx, "blocksPerSecond");
 									if (!manager.setCap(cap)) {
-										return fail(ctx, "Cap must be >= start rate (" + manager.config().start + ")");
+										return fail(ctx, "Cap must be >= startN (" + manager.config().startN + ")");
 									}
 									return ok(ctx, "Cap set to " + cap + " blocks/s");
 								})))
+				.then(Commands.literal("start-n")
+						.then(Commands.argument("blocksPerSecond",
+								DoubleArgumentType.doubleArg(0.0001, EntropyConfig.MAX_CAP)).executes(ctx -> {
+									double startN = DoubleArgumentType.getDouble(ctx, "blocksPerSecond");
+									if (!manager.setStartN(startN)) {
+										return fail(ctx, "startN must be <= cap (" + manager.config().cap + ")");
+									}
+									return ok(ctx, "Start N set to " + startN + " blocks/s");
+								})))
+				.then(Commands.literal("visible")
+						.then(visibilityLiteral(manager, "prefer", Visibility.PREFER,
+								"Visible blocks first, buried ones as a fallback"))
+						.then(visibilityLiteral(manager, "only", Visibility.ONLY, "Only visible blocks are removed"))
+						.then(visibilityLiteral(manager, "any", Visibility.ANY, "Any block may be removed")))
+				.then(Commands.literal("distance")
+						.then(Commands.argument("blocks", IntegerArgumentType.integer(0, 64)).executes(ctx -> {
+							int blocks = IntegerArgumentType.getInteger(ctx, "blocks");
+							if (!manager.setMinDistance(blocks)) {
+								return fail(ctx, "Distance must be smaller than the radius (" + manager.config().radius + ")");
+							}
+							return ok(ctx, "No blocks are removed within " + blocks + " blocks of the player");
+						})))
 				.then(Commands.literal("duration")
 						.then(Commands.argument("minutes", DoubleArgumentType.doubleArg(0.01, 100_000.0))
 								.executes(ctx -> {
@@ -79,6 +102,14 @@ final class EntropyCommands {
 						.then(Commands.argument("item", StringArgumentType.string())
 								.then(Commands.argument("factor", DoubleArgumentType.doubleArg(1.0, 100.0))
 										.executes(EntropyCommands::boost)))));
+	}
+
+	private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> visibilityLiteral(
+			EntropyManager manager, String name, Visibility visibility, String message) {
+		return Commands.literal(name).executes(ctx -> {
+			manager.setVisibility(visibility);
+			return ok(ctx, message);
+		});
 	}
 
 	private static int boost(CommandContext<CommandSourceStack> ctx) {
@@ -97,13 +128,15 @@ final class EntropyCommands {
 		EntropyManager manager = Entropy.manager();
 		EntropyConfig c = manager.config();
 		CommandSourceStack source = ctx.getSource();
-		String header = String.format("Entropy active=%s radius=%d start=%.3f cap=%.3f durationMin=%.1f debug=%s",
-				manager.isActive(), c.radius, c.start, c.cap, c.durationMinutes, c.debug);
+		String header = String.format(
+				"Entropy active=%s radius=%d minDistance=%d startN=%.1f cap=%.1f durationMin=%.1f visibility=%s debug=%s",
+				manager.isActive(), c.radius, c.minDistance, c.startN, c.cap, c.durationMinutes, c.visibility,
+				c.debug);
 		source.sendSuccess(() -> Component.literal(header), false);
 		ServerPlayer player = source.getPlayer();
 		if (player != null) {
 			EntropyManager.Status s = manager.statusOf(player);
-			String line = String.format("elapsed=%.1fs rate=%.3f blocks/s boost=x%.3f activeBoosts=%d",
+			String line = String.format("elapsed=%.1fs N=%.1f blocks/s boost=x%.3f activeBoosts=%d",
 					s.elapsedSeconds(), s.rate(), s.boost(), s.activeBoosts());
 			source.sendSuccess(() -> Component.literal(line), false);
 		}

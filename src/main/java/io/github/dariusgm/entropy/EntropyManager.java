@@ -6,7 +6,9 @@ import io.github.dariusgm.entropy.core.BlockRemover;
 import io.github.dariusgm.entropy.core.DecayMode;
 import io.github.dariusgm.entropy.core.MilestoneTracker;
 import io.github.dariusgm.entropy.core.PlayerEntropy;
+import io.github.dariusgm.entropy.core.ProtectedBlocks;
 import io.github.dariusgm.entropy.core.RateCurve;
+import io.github.dariusgm.entropy.core.Visibility;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -29,6 +31,8 @@ public final class EntropyManager {
 
 	private static final int MILESTONE_INTERVAL_TICKS = 5;
 	private static final int MAX_ATTEMPTS_PER_BLOCK = 10;
+	/** Visible blocks are rarer than blocks in general (caves, tunnels), so draw more positions. */
+	private static final int MAX_ATTEMPTS_PER_VISIBLE_BLOCK = 30;
 	private static final long SLOW_TICK_NANOS = 5_000_000L;
 	private static final long WARN_INTERVAL_NANOS = 5_000_000_000L;
 	private static final long DEBUG_INTERVAL_TICKS = 20L;
@@ -46,7 +50,6 @@ public final class EntropyManager {
 	private long tickNanosSum;
 
 	private Set<String> protectedBlocks;
-	private Set<String> consumedWithoutClearing;
 	private Set<String> trackedItems;
 	private DecayMode decayMode;
 
@@ -141,14 +144,38 @@ public final class EntropyManager {
 
 	void setRadius(int radius) {
 		config.radius = radius;
+		// Keep the no-removal zone smaller than the cube, otherwise nothing could be removed.
+		config.minDistance = Math.min(config.minDistance, radius - 1);
 	}
 
-	/** Returns false if the cap would fall below the start rate. */
+	/** Returns false if the cap would fall below the start N. */
 	boolean setCap(double cap) {
-		if (cap < config.start) {
+		if (cap < config.startN) {
 			return false;
 		}
 		config.cap = cap;
+		return true;
+	}
+
+	/** Returns false if the start N would rise above the cap. */
+	boolean setStartN(double startN) {
+		if (startN > config.cap) {
+			return false;
+		}
+		config.startN = startN;
+		return true;
+	}
+
+	void setVisibility(Visibility visibility) {
+		config.visibility = visibility.name().toLowerCase(java.util.Locale.ROOT);
+	}
+
+	/** Returns false if the distance would not fit into the radius. */
+	boolean setMinDistance(int blocks) {
+		if (blocks >= config.radius) {
+			return false;
+		}
+		config.minDistance = blocks;
 		return true;
 	}
 
@@ -169,8 +196,7 @@ public final class EntropyManager {
 
 	/** Recomputes caches that depend on the configuration. Call after any config change. */
 	void refresh() {
-		protectedBlocks = new HashSet<>(config.protectedBlocks);
-		consumedWithoutClearing = new HashSet<>(config.consumedWithoutClearing);
+		protectedBlocks = ProtectedBlocks.merged(config.protectedBlocks);
 		trackedItems = new HashSet<>(config.items.keySet());
 		decayMode = config.decayMode();
 	}
@@ -196,7 +222,7 @@ public final class EntropyManager {
 			if (tickCount % MILESTONE_INTERVAL_TICKS == 0) {
 				checkMilestones(player, state);
 			}
-			int n = state.blocksThisTick(curve, decay, decayMode, config.poisson, max, random);
+			int n = state.blocksThisTick(curve, decay, decayMode, max);
 			if (n >= max) {
 				warnCapReached(player.getName().getString(), max);
 			}
@@ -241,9 +267,10 @@ public final class EntropyManager {
 
 	/** Removes up to {@code n} blocks at random positions in the cube around {@code center}. */
 	private int removeBlocks(ServerLevel level, BlockPos center, int n, Stats s) {
+		Visibility visibility = config.visibilityMode();
+		int attempts = visibility == Visibility.ANY ? MAX_ATTEMPTS_PER_BLOCK : MAX_ATTEMPTS_PER_VISIBLE_BLOCK;
 		BlockRemover.Settings settings = new BlockRemover.Settings(
-				config.radius, MAX_ATTEMPTS_PER_BLOCK, protectedBlocks, config.deleteBlockEntities,
-				consumedWithoutClearing);
+				config.radius, attempts, protectedBlocks, config.deleteBlockEntities, visibility, config.minDistance);
 		BlockRemover.Result result = BlockRemover.removeBlocks(
 				new LevelBlockAccess(level), center.getX(), center.getY(), center.getZ(), n, settings, random);
 		s.drawn += result.drawn();
@@ -281,7 +308,7 @@ public final class EntropyManager {
 			double rate = state.effectiveRate(config.curve(), config.boostDecaySeconds, decayMode);
 			double boost = state.boosts().multiplier(state.elapsedSeconds(), config.boostDecaySeconds, decayMode);
 			Entropy.LOGGER.info(
-					"[entropy] player={} elapsed={}s rate={}/s boost=x{} drawn={} hits={} removed={} tickAvg={}ms",
+					"[entropy] player={} elapsed={}s N={}/s boost=x{} drawn={} hits={} removed={} tickAvg={}ms",
 					player.getName().getString(),
 					String.format("%.1f", state.elapsedSeconds()),
 					String.format("%.2f", rate),
