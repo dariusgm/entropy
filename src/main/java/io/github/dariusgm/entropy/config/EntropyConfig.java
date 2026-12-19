@@ -37,6 +37,8 @@ public final class EntropyConfig {
 	public String boostDecayMode = "linear";
 	public Map<String, ItemSetting> items = defaultItems();
 	public List<String> protectedBlocks = defaultProtectedBlocks();
+	/** Blocks that use up a removal but stay in the world (fluids and obsidian refill otherwise). */
+	public List<String> consumedWithoutClearing = defaultConsumedWithoutClearing();
 	public boolean deleteBlockEntities = false;
 	public boolean includeCreative = false;
 	public boolean debug = false;
@@ -77,6 +79,10 @@ public final class EntropyConfig {
 				"minecraft:repeating_command_block",
 				"minecraft:barrier",
 				"minecraft:structure_block"));
+	}
+
+	public static List<String> defaultConsumedWithoutClearing() {
+		return new ArrayList<>(List.of("minecraft:water", "minecraft:obsidian"));
 	}
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -167,6 +173,9 @@ public final class EntropyConfig {
 		}
 		if (protectedBlocks == null) {
 			protectedBlocks = defaultProtectedBlocks();
+		}
+		if (consumedWithoutClearing == null) {
+			consumedWithoutClearing = defaultConsumedWithoutClearing();
 		}
 	}
 

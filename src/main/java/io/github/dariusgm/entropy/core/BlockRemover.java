@@ -16,8 +16,12 @@ public final class BlockRemover {
 	private BlockRemover() {
 	}
 
+	/**
+	 * @param consumedWithoutClearingIds blocks that count as removed but stay in the world, such as
+	 *     water and obsidian. Clearing them would only let the surroundings refill the spot.
+	 */
 	public record Settings(int radius, int attemptsPerBlock, Set<String> protectedBlockIds,
-			boolean deleteBlockEntities) {
+			boolean deleteBlockEntities, Set<String> consumedWithoutClearingIds) {
 
 		public Settings {
 			if (radius < 1) {
@@ -27,6 +31,7 @@ public final class BlockRemover {
 				throw new IllegalArgumentException("attemptsPerBlock must be >= 1: " + attemptsPerBlock);
 			}
 			protectedBlockIds = Set.copyOf(protectedBlockIds);
+			consumedWithoutClearingIds = Set.copyOf(consumedWithoutClearingIds);
 		}
 	}
 
@@ -50,8 +55,13 @@ public final class BlockRemover {
 					continue;
 				}
 				hits++;
-				if (settings.protectedBlockIds().contains(world.blockId(x, y, z))) {
+				String id = world.blockId(x, y, z);
+				if (settings.protectedBlockIds().contains(id)) {
 					continue;
+				}
+				if (settings.consumedWithoutClearingIds().contains(id)) {
+					removed++;
+					break;
 				}
 				if (world.hasBlockEntity(x, y, z)) {
 					if (!settings.deleteBlockEntities()) {

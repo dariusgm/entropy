@@ -46,6 +46,7 @@ public final class EntropyManager {
 	private long tickNanosSum;
 
 	private Set<String> protectedBlocks;
+	private Set<String> consumedWithoutClearing;
 	private Set<String> trackedItems;
 	private DecayMode decayMode;
 
@@ -169,6 +170,7 @@ public final class EntropyManager {
 	/** Recomputes caches that depend on the configuration. Call after any config change. */
 	void refresh() {
 		protectedBlocks = new HashSet<>(config.protectedBlocks);
+		consumedWithoutClearing = new HashSet<>(config.consumedWithoutClearing);
 		trackedItems = new HashSet<>(config.items.keySet());
 		decayMode = config.decayMode();
 	}
@@ -240,7 +242,8 @@ public final class EntropyManager {
 	/** Removes up to {@code n} blocks at random positions in the cube around {@code center}. */
 	private int removeBlocks(ServerLevel level, BlockPos center, int n, Stats s) {
 		BlockRemover.Settings settings = new BlockRemover.Settings(
-				config.radius, MAX_ATTEMPTS_PER_BLOCK, protectedBlocks, config.deleteBlockEntities);
+				config.radius, MAX_ATTEMPTS_PER_BLOCK, protectedBlocks, config.deleteBlockEntities,
+				consumedWithoutClearing);
 		BlockRemover.Result result = BlockRemover.removeBlocks(
 				new LevelBlockAccess(level), center.getX(), center.getY(), center.getZ(), n, settings, random);
 		s.drawn += result.drawn();

@@ -65,7 +65,11 @@ class BlockRemoverTest {
 	}
 
 	private static BlockRemover.Settings settings(int radius, int attempts, boolean deleteBe, String... protectedIds) {
-		return new BlockRemover.Settings(radius, attempts, Set.of(protectedIds), deleteBe);
+		return new BlockRemover.Settings(radius, attempts, Set.of(protectedIds), deleteBe, Set.of());
+	}
+
+	private static BlockRemover.Settings settingsWithConsumed(int radius, int attempts, String... consumedIds) {
+		return new BlockRemover.Settings(radius, attempts, Set.of(), false, Set.of(consumedIds));
 	}
 
 	@Test
@@ -186,5 +190,54 @@ class BlockRemoverTest {
 				() -> settings(0, 10, false));
 		org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
 				() -> settings(4, 0, false));
+	}
+
+	@Test
+	void waterIsCountedButNotCleared() {
+		FakeWorld world = new FakeWorld();
+		for (int x = -2; x < 2; x++) {
+			for (int y = -2; y < 2; y++) {
+				for (int z = -2; z < 2; z++) {
+					world.put(x, y, z, "minecraft:water");
+				}
+			}
+		}
+		BlockRemover.Result result = BlockRemover.removeBlocks(world, 0, 0, 0, 12,
+				settingsWithConsumed(2, 10, "minecraft:water"), new Random(8));
+		assertEquals(12, result.removed(), "each request must use up one removal");
+		assertTrue(world.cleared.isEmpty(), "water must stay in the world");
+		assertEquals(64, world.blocks.size(), "no block may be taken out of the world");
+	}
+
+	@Test
+	void obsidianIsCountedButNotCleared() {
+		FakeWorld world = new FakeWorld();
+		world.put(0, 0, 0, "minecraft:obsidian");
+		BlockRemover.Result result = BlockRemover.removeBlocks(world, 0, 0, 0, 1,
+				settingsWithConsumed(1, 200, "minecraft:obsidian"), new Random(9));
+		assertEquals(1, result.removed());
+		assertEquals("minecraft:obsidian", world.blockId(0, 0, 0));
+		assertTrue(world.cleared.isEmpty());
+	}
+
+	@Test
+	void consumedBlocksDoNotHideOtherBlocks() {
+		FakeWorld world = new FakeWorld();
+		for (int x = -1; x <= 1; x++) {
+			for (int y = -1; y <= 1; y++) {
+				for (int z = -1; z <= 1; z++) {
+					world.put(x, y, z, (x + y + z) % 2 == 0 ? "minecraft:water" : "minecraft:stone");
+				}
+			}
+		}
+		BlockRemover.Result result = BlockRemover.removeBlocks(world, 0, 0, 0, 10,
+				settingsWithConsumed(1, 10, "minecraft:water"), new Random(10));
+		assertEquals(10, result.removed());
+		assertFalse(world.cleared.isEmpty(), "stone must still be cleared");
+		for (String k : world.cleared) {
+			String[] p = k.split(",");
+			int sum = Integer.parseInt(p[0]) + Integer.parseInt(p[1]) + Integer.parseInt(p[2]);
+			assertFalse(Math.abs(sum) % 2 == 0, "cleared a water position: " + k);
+		}
 	}
 }
