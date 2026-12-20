@@ -32,6 +32,13 @@ class ProtectedBlocksTest {
 	}
 
 	@Test
+	void beaconsAndEnderChestsAreAlwaysProtected() {
+		Set<String> all = ProtectedBlocks.merged(List.of());
+		assertTrue(all.contains("minecraft:beacon"));
+		assertTrue(all.contains("minecraft:ender_chest"));
+	}
+
+	@Test
 	void dragonEggIsAlwaysProtected() {
 		assertTrue(ProtectedBlocks.merged(List.of()).contains("minecraft:dragon_egg"));
 	}

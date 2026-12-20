@@ -7,9 +7,10 @@ import java.util.Set;
 /**
  * Blocks that are never removed, whatever the config says: the blocks that cannot be broken in
  * survival (bedrock, barriers, command and structure blocks, jigsaw, structure void, reinforced
- * deepslate), the portal blocks and the dragon egg. Water, lava and obsidian are not here: they are counted as removed without being cleared, see
- * {@link ConsumedBlocks}. End crystals are entities, not blocks, so block removal never touches them.
- * The config list can only add to this set.
+ * deepslate), the portal blocks, the dragon egg, beacons and ender chests. Beacons and ender chests
+ * stay even when block entities may be deleted. Water, lava and obsidian are not here: they are
+ * counted as removed without being cleared, see {@link ConsumedBlocks}. End crystals are entities,
+ * not blocks, so block removal never touches them. The config list can only add to this set.
  */
 public final class ProtectedBlocks {
 
@@ -27,7 +28,9 @@ public final class ProtectedBlocks {
 			"minecraft:end_portal",
 			"minecraft:end_gateway",
 			"minecraft:end_portal_frame",
-			"minecraft:dragon_egg");
+			"minecraft:dragon_egg",
+			"minecraft:beacon",
+			"minecraft:ender_chest");
 
 	private ProtectedBlocks() {
 	}
