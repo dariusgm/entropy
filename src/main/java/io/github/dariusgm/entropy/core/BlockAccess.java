@@ -20,6 +20,15 @@ public interface BlockAccess {
 	 */
 	boolean isExposed(int x, int y, int z);
 
+	/**
+	 * True for one half of a block that spans several positions, such as doors, beds and tall plants.
+	 * Removing one half would leave the other half floating.
+	 */
+	boolean isMultiBlockPart(int x, int y, int z);
+
+	/** True if the block holds a fluid, such as water or a waterlogged plant. */
+	boolean containsFluid(int x, int y, int z);
+
 	boolean hasBlockEntity(int x, int y, int z);
 
 	void removeBlockEntity(int x, int y, int z);

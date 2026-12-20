@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /** Adapts a {@link ServerLevel} to the world operations used by the block remover. */
 final class LevelBlockAccess implements BlockAccess {
@@ -49,6 +50,18 @@ final class LevelBlockAccess implements BlockAccess {
 	public String blockId(int x, int y, int z) {
 		BlockState state = level.getBlockState(new BlockPos(x, y, z));
 		return BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
+	}
+
+	@Override
+	public boolean isMultiBlockPart(int x, int y, int z) {
+		BlockState state = level.getBlockState(new BlockPos(x, y, z));
+		return state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
+				|| state.hasProperty(BlockStateProperties.BED_PART);
+	}
+
+	@Override
+	public boolean containsFluid(int x, int y, int z) {
+		return !level.getBlockState(new BlockPos(x, y, z)).getFluidState().isEmpty();
 	}
 
 	@Override

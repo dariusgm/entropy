@@ -59,6 +59,19 @@ class BlockRemoverTest {
 			return false;
 		}
 
+		final Set<String> multiBlock = new HashSet<>();
+		final Set<String> fluid = new HashSet<>();
+
+		@Override
+		public boolean isMultiBlockPart(int x, int y, int z) {
+			return multiBlock.contains(key(x, y, z));
+		}
+
+		@Override
+		public boolean containsFluid(int x, int y, int z) {
+			return fluid.contains(key(x, y, z));
+		}
+
 		@Override
 		public boolean hasBlockEntity(int x, int y, int z) {
 			return blockEntities.contains(key(x, y, z));
@@ -325,5 +338,41 @@ class BlockRemoverTest {
 		assertTrue(world.cleared.contains(FakeWorld.key(3, 1, 0)), "sand must be cleared");
 		assertEquals("minecraft:water", world.blockId(3, 0, 0), "water must stay");
 		assertEquals(200, result.removed(), "water hits keep counting after the sand is gone");
+	}
+
+	@Test
+	void multiBlockPartsAreNeverRemoved() {
+		FakeWorld world = new FakeWorld();
+		world.put(0, 0, 0, "minecraft:oak_door");
+		world.put(0, 1, 0, "minecraft:oak_door");
+		world.multiBlock.add(FakeWorld.key(0, 0, 0));
+		world.multiBlock.add(FakeWorld.key(0, 1, 0));
+		BlockRemover.Result result = BlockRemover.removeBlocks(world, 0, 0, 0, 5,
+				new BlockRemover.Settings(1, 50, Set.of(), false, Visibility.ANY, 0), new Random(11));
+		assertEquals(0, result.removed());
+		assertTrue(world.cleared.isEmpty());
+	}
+
+	@Test
+	void fluidContainingBlockIsCountedNotCleared() {
+		FakeWorld world = new FakeWorld();
+		world.put(0, 0, 0, "minecraft:seagrass");
+		world.fluid.add(FakeWorld.key(0, 0, 0));
+		BlockRemover.Result result = BlockRemover.removeBlocks(world, 0, 0, 0, 1,
+				new BlockRemover.Settings(1, 200, Set.of(), false, Visibility.ANY, 0), new Random(12));
+		assertEquals(1, result.removed());
+		assertTrue(world.cleared.isEmpty());
+		assertEquals("minecraft:seagrass", world.blockId(0, 0, 0));
+	}
+
+	@Test
+	void unbreakableBlocksStayWhenProtected() {
+		FakeWorld world = new FakeWorld();
+		world.put(0, 0, 0, "minecraft:reinforced_deepslate");
+		BlockRemover.Result result = BlockRemover.removeBlocks(world, 0, 0, 0, 1,
+				new BlockRemover.Settings(1, 200, ProtectedBlocks.merged(Set.of()), false, Visibility.ANY, 0),
+				new Random(13));
+		assertEquals(0, result.removed());
+		assertTrue(world.cleared.isEmpty());
 	}
 }

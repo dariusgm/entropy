@@ -22,6 +22,16 @@ class ProtectedBlocksTest {
 	}
 
 	@Test
+	void unbreakableSurvivalBlocksAreAlwaysProtected() {
+		Set<String> all = ProtectedBlocks.merged(List.of());
+		for (String id : List.of("minecraft:reinforced_deepslate", "minecraft:barrier", "minecraft:command_block",
+				"minecraft:chain_command_block", "minecraft:repeating_command_block", "minecraft:structure_block",
+				"minecraft:jigsaw", "minecraft:structure_void")) {
+			assertTrue(all.contains(id), id + " must be protected");
+		}
+	}
+
+	@Test
 	void dragonEggIsAlwaysProtected() {
 		assertTrue(ProtectedBlocks.merged(List.of()).contains("minecraft:dragon_egg"));
 	}

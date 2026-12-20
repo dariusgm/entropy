@@ -82,6 +82,9 @@ public final class BlockRemover {
 				if (settings.protectedBlockIds().contains(world.blockId(x, y, z))) {
 					continue;
 				}
+				if (world.isMultiBlockPart(x, y, z)) {
+					continue;
+				}
 				if (world.hasBlockEntity(x, y, z) && !settings.deleteBlockEntities()) {
 					continue;
 				}
@@ -103,9 +106,12 @@ public final class BlockRemover {
 		return new Result(removed, drawn, hits);
 	}
 
-	/** Counts the removal; clears the block unless it is one of the consumed-without-clearing blocks. */
+	/**
+	 * Counts the removal. Clears the block unless it is consumed without clearing: a listed block or
+	 * anything that holds a fluid, since the fluid would flow back into the spot.
+	 */
 	private static void remove(BlockAccess world, int x, int y, int z, Settings settings) {
-		if (settings.consumedWithoutClearingIds().contains(world.blockId(x, y, z))) {
+		if (settings.consumedWithoutClearingIds().contains(world.blockId(x, y, z)) || world.containsFluid(x, y, z)) {
 			return;
 		}
 		clear(world, x, y, z);
